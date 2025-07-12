@@ -1,6 +1,9 @@
 <div align="center">
 
 <h2 style="border-bottom: 1px solid lightgray;">🧠BrainFLORA: Uncovering Brain Concept Representation via Multimodal Neural Embeddings</h2>
+</div>
+
+
 <!-- Badges and Links Section -->
 <div style="display: flex; align-items: center; justify-content: center;">
 
@@ -12,35 +15,38 @@
   </p>
 </p>
 
-<!-- Badges and Links Section -->
-<div style="display: flex; align-items: center; justify-content: center;">
 
 </div>
 
 <br/>
 
+
+<div align="center">
+<!--  -->
+<div>
+<img src="fig-overview_00.png" alt="fig-genexample" style="max-width: 75%; height: auto;"/>  
 </div>
 
-<!-- BrainFLORA: Uncovering Brain Concept Representation via Multimodal Neural Embeddings -->
-
-
-<!--  -->
-<img src="fig-overview_00.png" alt="fig-genexample" style="max-width: 75%; height: auto;"/>  
+</div>
 
 A comparative overview of visual decoding paradigms.
 
+<div align="center">
+<div>
+<img src="fig-framework_00.png" alt="Framework" style="max-width: 70%; height: auto;"/>
+</div>
+</div>
+
+Overall ArchitecNewsture of BrainFLORA.
 
 
 
 
+<!-- ## News -->
 <h2 style="border-bottom: 1px solid lightgray; margin-bottom: 5px;">🐣 Update</h2>
-<!-- * **2025/07/09**, We update endpose control mode, please see [[RoboTwin Doc - Usage - Control  -->
+
 * **2025/07/12**, Officially released BrainFLORA.
 
-
-<img src="fig-framework_00.png" alt="Framework" style="max-width: 70%; height: auto;"/>
-
-Overall Architecture of BrainFLORA.
 
 
 <!-- ## Environment setup -->
