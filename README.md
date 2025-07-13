@@ -48,7 +48,6 @@ Overall ArchitecNewsture of BrainFLORA.
 * **2025/07/12**, Officially released BrainFLORA.
 
 
-
 <!-- ## Environment setup -->
 <h2 style="border-bottom: 1px solid lightgray; margin-bottom: 5px;">🛠️Environment setup</h2>
 
