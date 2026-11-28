@@ -88,11 +88,12 @@ Two configurations are provided. Select one with the `BRAINFLORA_CONFIG` environ
 
 | | `configs/config.yaml` (paper) | `configs/clean.yaml` (concept-disjoint) |
 | --- | --- | --- |
-| THINGS-EEG2 | 1,654 training concepts, 200 test concepts (80 repetitions) | same test set; 1,482 training concepts |
-| THINGS-MEG | training trials re-split to the THINGS-EEG2 concepts: 1,654 training concepts, 200 test concepts with 12 different exemplars each (averaged; the first exemplar is the retrieval target) | original THINGS-MEG test set: 200 images, 12 repetitions each (averaged); 1,482 training concepts |
-| THINGS-fMRI | 720 training concepts; 100 test images (12 repetitions) whose concepts are also training concepts | same test set; 461 training concepts |
-| Rule | splits as used for every number in the paper | a concept that is a test concept of **any** dataset is removed from **all three** training sets (372 concepts, `splits/clean_exclude_concepts.txt`) |
+| THINGS-EEG2 | 1,654 training concepts, 200 test concepts (80 repetitions) | same test set; 1,333 training and 149 validation concepts |
+| THINGS-MEG | training trials re-split to the THINGS-EEG2 concepts: 1,654 training concepts, 200 test concepts with 12 different exemplars each (averaged; the first exemplar is the retrieval target) | original THINGS-MEG test set: 200 images, 12 repetitions each (averaged); 1,333 training and 149 validation concepts |
+| THINGS-fMRI | 720 training concepts; 100 test images (12 repetitions) whose concepts are also training concepts | same test set; 416 training and 45 validation concepts |
+| Rule | splits as used for every number in the paper | a concept that is a test concept of **any** dataset is removed from **all three** training sets (372 concepts, `splits/clean_exclude_concepts.txt`); 149 further concepts are a validation set (`splits/clean_val_concepts.txt`) |
 | CLIP targets | released feature files (OpenCLIP training transform) | recomputed with the deterministic OpenCLIP transform |
+| Model selection | fixed number of epochs | checkpoint with the best retrieval accuracy on the validation concepts (`best_val.pth`); the test sets are never used |
 
 ```bash
 # paper split (default)
