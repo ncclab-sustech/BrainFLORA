@@ -125,11 +125,37 @@ BRAINFLORA_CONFIG=configs/clean.yaml python utils/precompute_features.py
 
 ### Known issues of the paper data
 
-These were found while rebuilding the splits. The paper configuration reproduces them on purpose, so that the released checkpoints and the numbers in the paper stay reproducible; the clean configuration does not have them.
+These were found while rebuilding the splits. The paper configuration uses the released files unchanged; `configs/paper_fixed.yaml` is the paper split with both pairings corrected, and the clean configuration does not have these issues.
 
-- **fMRI training targets.** The fMRI trials of a concept are stored in file-name order of its 12 images, but the released `fMRI_ViT-H-14_features_train.pt` lists the 12 images of each concept in directory order. About 91% of the fMRI training trials are therefore paired with the CLIP feature of another image of the same concept. The test features are not affected.
+- **fMRI training targets.** The fMRI trials of a concept are stored in file-name order of its 12 images, but the released `fMRI_ViT-H-14_features_train.pt` lists the 12 images of each concept in directory order. With this file, about 91% of the fMRI training trials are paired with the CLIP feature of another image of the same concept. The test features are not affected. Retraining with the file as released gives 10.0-11.7% Top-1; putting the same features in file-name order (`configs/paper_fixed.yaml`) gives 15.3% (see [Reproduction Results](#reproduction-results)). The released fMRI checkpoint (24.7%) is well above both, so it was most likely not trained with the released ordering.
 - **MEG training targets.** In the THINGS-EEG2-aligned MEG re-split, the trials follow the THINGS concept order while the image folders are numbered alphabetically. The two orders differ for 17 training concepts (`camera1`, `camera2`, `camera_lens`, `chicken1`, `chicken2`, `chicken_wire`, `crystal1`, `crystal2`, `crystal_ball`, `hot-air_balloon`, `hot-water_bottle`, `hot_chocolate`, `hot_tub`, `ice-cream_cone`, `ice_cream`, `pepper2`, `pepper_mill`), whose trials (1% of the training set) are paired with the images of a neighbouring concept. The test set is not affected. `utils/build_clean_split.py meg --check-against ...` prints the list.
 - **MEG test trials.** In the paper split, the 12 MEG test trials of a concept are responses to 12 different images. They are averaged, and the first image is the retrieval target.
+
+## Reproduction Results
+
+Full-set retrieval accuracy in %, mean over subjects (EEG and MEG: 200-way; fMRI: 100-way). This section is updated as runs finish.
+
+**Released checkpoints, re-evaluated** with `eval/reproduce_retrieval.py` on the paper split:
+
+| Model | EEG Top-1 / Top-5 | MEG Top-1 / Top-5 | fMRI Top-1 / Top-5 |
+| --- | --- | --- | --- |
+| BrainFLORA-uni, paper (Table 1) | 25.35 / 57.30 | 8.00 / 24.38 | 26.33 / 57.33 |
+| BrainFLORA-uni, released checkpoints | 25.25 / 57.35 | 8.62 / 24.38 | 24.67 / 53.33 |
+| BrainFLORA-multi, paper (Table 1) | 25.05 / 56.35 | 6.88 / 23.38 | 28.33 / 63.33 |
+| BrainFLORA-multi, released checkpoint (epoch 60) | 21.30 / 48.80 | 8.25 / 28.00 | 20.67 / 52.67 |
+
+The single-modality checkpoints match the paper closely. The released unified checkpoint does not reproduce the BrainFLORA-multi row.
+
+**Retrained from scratch** with the default settings of this repository (`Retrieval/train_retrieval.py`, 150 epochs, batch size 100, learning rate 3e-4, seed 42; last epoch unless stated):
+
+| fMRI, single modality | Training concepts | Top-1 | Top-5 |
+| --- | --- | --- | --- |
+| Paper split, released feature file (`configs/config.yaml`), two runs | 720 | 10.00, 11.67 | 32.67, 36.67 |
+| Paper split, corrected pairing (`configs/paper_fixed.yaml`) | 720 | 15.33 | 46.33 |
+| Clean split (`configs/clean.yaml`), last epoch | 416 | 11.00 | 36.33 |
+| Clean split, checkpoint selected on the validation concepts | 416 | 10.33 | 36.67 |
+
+With 300 test trials, one trial is 0.33 points, and two runs of the same configuration differ by 1.7 points. Retraining with the default settings does not reach the released fMRI checkpoint (24.67); the settings that produced it are not recorded in this repository.
 
 ## Quick Run Experiments
 
