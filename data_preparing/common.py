@@ -134,13 +134,22 @@ def strip_prefix(name: str) -> str:
     return re.sub(r"^\d+_", "", name)
 
 
-def excluded_concepts() -> frozenset[str]:
-    """Concepts removed from every training set (``split.exclude_concepts_file``)."""
-    path = OmegaConf.select(load_config(), "split.exclude_concepts_file", default=None)
+def _concept_file(key: str) -> frozenset[str]:
+    path = OmegaConf.select(load_config(), key, default=None)
     if not path:
         return frozenset()
     with open(resolve_path(path), encoding="utf-8") as handle:
         return frozenset(line.strip() for line in handle if line.strip() and not line.startswith("#"))
+
+
+def excluded_concepts() -> frozenset[str]:
+    """Concepts removed from every training set (``split.exclude_concepts_file``)."""
+    return _concept_file("split.exclude_concepts_file")
+
+
+def validation_concepts() -> frozenset[str]:
+    """Training concepts set aside for model selection (``split.val_concepts_file``)."""
+    return _concept_file("split.val_concepts_file") - excluded_concepts()
 
 
 def concept_names(dataset) -> list[str]:
@@ -151,32 +160,63 @@ def concept_names(dataset) -> list[str]:
     return names
 
 
-def training_keep_indices(dataset, excluded: frozenset[str]) -> list[int]:
-    """Indices of the training samples whose concept is not held out."""
+def split_training_dataset(dataset, verbose: bool = True):
+    """Split a training dataset into ``(training samples, validation samples)``.
+
+    Held-out concepts (``split.exclude_concepts_file``) are dropped, validation
+    concepts (``split.val_concepts_file``) are moved to the validation set. With the
+    paper configuration neither list exists and ``(dataset, None)`` is returned.
+    Otherwise the parts are ``torch.utils.data.Subset`` objects; labels keep their
+    original numbering, so image-feature lookups inside the dataset stay valid.
+    """
+    excluded, validation = excluded_concepts(), validation_concepts()
+    if not excluded and not validation:
+        return dataset, None
     labels = dataset.labels
     if isinstance(labels, (list, tuple)):  # fMRI keeps one label tensor per subject
         labels = torch.cat(list(labels), dim=0)
+    labels = labels.long()
     names = concept_names(dataset)
     is_excluded = torch.tensor([name in excluded for name in names], dtype=torch.bool)
-    return torch.nonzero(~is_excluded[labels.long()]).flatten().tolist()
+    is_validation = torch.tensor([name in validation for name in names], dtype=torch.bool)
+    train_index = torch.nonzero(~is_excluded[labels] & ~is_validation[labels]).flatten().tolist()
+    val_index = torch.nonzero(is_validation[labels]).flatten().tolist()
+    if verbose:
+        print(
+            f"[split:{split_name()}] {getattr(dataset, 'modal', '?')}: {len(names)} concepts -> "
+            f"{int((~is_excluded & ~is_validation).sum())} training, {int(is_validation.sum())} validation, "
+            f"{int(is_excluded.sum())} held out | samples: {len(train_index)} training, {len(val_index)} validation"
+        )
+    val_subset = torch.utils.data.Subset(dataset, val_index) if val_index else None
+    return torch.utils.data.Subset(dataset, train_index), val_subset
 
 
 def apply_training_split(dataset, verbose: bool = True):
-    """Drop the held-out concepts of the active split from a training dataset.
+    """Training samples of the active split (see ``split_training_dataset``)."""
+    return split_training_dataset(dataset, verbose)[0]
 
-    With the paper configuration nothing is excluded and the dataset is returned
-    unchanged. Otherwise a ``torch.utils.data.Subset`` is returned; labels keep their
-    original numbering, so image-feature lookups inside the dataset stay valid.
+
+@torch.no_grad()
+def validation_top1(forward, val_subset, device, batch_size: int = 512) -> float:
+    """Single-trial image retrieval accuracy on the validation concepts.
+
+    ``forward(data, subject_names, modality)`` returns the neural embeddings. Every
+    validation trial is matched against the CLIP features of all validation images of
+    its modality; the result is the fraction of trials whose own image ranks first.
     """
-    excluded = excluded_concepts()
-    if not excluded:
-        return dataset
-    keep = training_keep_indices(dataset, excluded)
-    if verbose:
-        names = concept_names(dataset)
-        n_removed = sum(name in excluded for name in names)
-        print(
-            f"[split:{split_name()}] {getattr(dataset, 'modal', '?')}: removed {n_removed} of "
-            f"{len(names)} training concepts, kept {len(keep)} of {len(dataset)} samples"
-        )
-    return torch.utils.data.Subset(dataset, keep)
+    base = val_subset.dataset
+    loader = torch.utils.data.DataLoader(val_subset, batch_size=batch_size, shuffle=False, num_workers=0)
+    features, image_index = [], []
+    for batch in loader:
+        modal, data, image_idx, subjects = batch[0], batch[1], batch[8], batch[9]
+        output = forward(data.to(device).float(), subjects, modal[0])
+        output = output[0] if isinstance(output, (tuple, list)) else output
+        features.append(output.float().cpu())
+        image_index.append(image_idx.cpu())
+    features, image_index = torch.cat(features), torch.cat(image_index)
+    images, target = torch.unique(image_index, return_inverse=True)
+    gallery = base.img_features[images].float()
+    if gallery.ndim == 3:
+        gallery = gallery.mean(dim=1)
+    predicted = (features @ gallery.T).argmax(dim=1)
+    return float((predicted == target).float().mean().item())

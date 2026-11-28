@@ -225,11 +225,16 @@ def load_training_datasets(args: argparse.Namespace, use_caption: bool) -> tuple
         text_features["fmri"] = datasets["fmri"].text_features
         img_features["fmri"] = datasets["fmri"].img_features
 
-    # Remove the held-out concepts of the active split (a no-op for the paper split).
-    from data_preparing.common import apply_training_split
+    # Remove the held-out concepts of the active split and set the validation concepts
+    # aside for model selection (both are no-ops for the paper split).
+    from data_preparing.common import split_training_dataset
 
+    validation: dict[str, Any] = {}
     for modality in args.modalities:
-        datasets[modality] = apply_training_split(datasets[modality])
+        datasets[modality], val_subset = split_training_dataset(datasets[modality])
+        if val_subset is not None:
+            validation[modality] = val_subset
+    args.validation_sets = validation
 
     train_loader = MetaDataLoader(
         eeg_dataset=datasets["eeg"],
@@ -634,6 +639,7 @@ def train(args: argparse.Namespace) -> list[dict[str, float]]:
     results: list[dict[str, float]] = []
     best_accuracy = -1.0
     best_epoch = 0
+    best_val, best_val_epoch = -1.0, 0
 
     for epoch in range(args.epochs):
         train_loss, train_acc = train_one_epoch(
@@ -678,6 +684,32 @@ def train(args: argparse.Namespace) -> list[dict[str, float]]:
         if test_acc > best_accuracy:
             best_accuracy = test_acc
             best_epoch = epoch + 1
+
+        if getattr(args, "validation_sets", None):
+            # Model selection uses the validation concepts only, never the test set.
+            from data_preparing.common import validation_top1
+
+            model.eval()
+
+            def forward_validation(data, subject_names, modality):
+                ids = torch.tensor(
+                    [extract_id_from_string(name) for name in subject_names], dtype=torch.long, device=device
+                )
+                return model(data, ids, modal=modality)
+
+            val_scores = {
+                modality: validation_top1(forward_validation, subset, device)
+                for modality, subset in args.validation_sets.items()
+            }
+            for modality, score in val_scores.items():
+                epoch_result[f"val_acc_{modality}"] = float(score)
+            epoch_result["val_acc_mean"] = float(sum(val_scores.values()) / len(val_scores))
+            if epoch_result["val_acc_mean"] > best_val:
+                best_val, best_val_epoch = epoch_result["val_acc_mean"], epoch + 1
+                run_dir.mkdir(parents=True, exist_ok=True)
+                torch.save(checkpoint_state_dict(model, accelerator), run_dir / "best_val.pth")
+            epoch_result["best_val_epoch"] = float(best_val_epoch)
+            print_fn(f"    validation: {val_scores} mean={epoch_result['val_acc_mean']:.4f} (best: epoch {best_val_epoch})")
 
         if logger is not None:
             logger.log(epoch_result, step=epoch + 1)
