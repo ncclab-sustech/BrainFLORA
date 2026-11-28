@@ -1,0 +1,14 @@
+# =============================================================================
+# BrainFLORA - THINGS-MEG with its original split (single-modality MEG only)
+# =============================================================================
+# Use with:  BRAINFLORA_CONFIG=configs/meg_original.yaml python Retrieval/train_retrieval.py --modality meg
+#
+# Test set: the 200 original THINGS-MEG test images, 12 repetitions each (averaged).
+# Training set: the 1,654 concepts that are not MEG test concepts (12 images each).
+# This is the usual THINGS-MEG zero-shot protocol. For joint training with EEG and
+# fMRI use configs/clean.yaml, which also removes the EEG and fMRI test concepts.
+base: clean.yaml
+
+split:
+  name: meg_original
+  exclude_concepts_file: ./splits/meg_original_test_concepts.txt
