@@ -82,6 +82,54 @@ Raw datasets used by the original project:
 
 Use `data_preparing/` if you need to preprocess raw data yourself.
 
+## Data Splits
+
+Two configurations are provided. Select one with the `BRAINFLORA_CONFIG` environment variable; every training and evaluation script reads its data paths, feature cache and split from it.
+
+| | `configs/config.yaml` (paper) | `configs/clean.yaml` (concept-disjoint) |
+| --- | --- | --- |
+| THINGS-EEG2 | 1,654 training concepts, 200 test concepts (80 repetitions) | same test set; 1,482 training concepts |
+| THINGS-MEG | training trials re-split to the THINGS-EEG2 concepts: 1,654 training concepts, 200 test concepts with 12 different exemplars each (averaged; the first exemplar is the retrieval target) | original THINGS-MEG test set: 200 images, 12 repetitions each (averaged); 1,482 training concepts |
+| THINGS-fMRI | 720 training concepts; 100 test images (12 repetitions) whose concepts are also training concepts | same test set; 461 training concepts |
+| Rule | splits as used for every number in the paper | a concept that is a test concept of **any** dataset is removed from **all three** training sets (372 concepts, `splits/clean_exclude_concepts.txt`) |
+| CLIP targets | released feature files (OpenCLIP training transform) | recomputed with the deterministic OpenCLIP transform |
+
+```bash
+# paper split (default)
+python Retrieval/train_retrieval.py --modality eeg
+
+# concept-disjoint split
+BRAINFLORA_CONFIG=configs/clean.yaml python Retrieval/train_retrieval.py --modality eeg
+```
+
+For MEG on its own, `configs/meg_original.yaml` gives the usual THINGS-MEG protocol: the original 200 test images, and the 1,654 concepts that are not MEG test concepts for training.
+
+Why a second split: with the paper split, the unified model is trained on concepts that are test concepts of another modality (87 of the 200 EEG/MEG test concepts are fMRI training concepts, and all 100 fMRI test concepts are fMRI training concepts, 86 of them also EEG/MEG training concepts). The paper split therefore measures retrieval of unseen *images*; only the clean split measures retrieval of unseen *concepts* for all three modalities.
+
+To build the clean split from the raw data (the paper files are not modified):
+
+```bash
+# THINGS-MEG with its original split, from the official pre-processed epochs of ds004212
+python utils/build_clean_split.py meg \
+  --epochs-dir /path/to/ds004212/derivatives/preprocessed \
+  --things-meg-images /path/to/THINGS_MEG/images_set \
+  --check-against data/THINGS_MEG/preprocessed_newsplit
+
+# list of held-out concepts (already in splits/)
+python utils/build_clean_split.py manifest
+
+# CLIP target features of the clean split
+BRAINFLORA_CONFIG=configs/clean.yaml python utils/precompute_features.py
+```
+
+### Known issues of the paper data
+
+These were found while rebuilding the splits. The paper configuration reproduces them on purpose, so that the released checkpoints and the numbers in the paper stay reproducible; the clean configuration does not have them.
+
+- **fMRI training targets.** The fMRI trials of a concept are stored in file-name order of its 12 images, but the released `fMRI_ViT-H-14_features_train.pt` lists the 12 images of each concept in directory order. About 91% of the fMRI training trials are therefore paired with the CLIP feature of another image of the same concept. The test features are not affected.
+- **MEG training targets.** In the THINGS-EEG2-aligned MEG re-split, the trials follow the THINGS concept order while the image folders are numbered alphabetically. The two orders differ for 17 training concepts (`camera1`, `camera2`, `camera_lens`, `chicken1`, `chicken2`, `chicken_wire`, `crystal1`, `crystal2`, `crystal_ball`, `hot-air_balloon`, `hot-water_bottle`, `hot_chocolate`, `hot_tub`, `ice-cream_cone`, `ice_cream`, `pepper2`, `pepper_mill`), whose trials (1% of the training set) are paired with the images of a neighbouring concept. The test set is not affected. `utils/build_clean_split.py meg --check-against ...` prints the list.
+- **MEG test trials.** In the paper split, the 12 MEG test trials of a concept are responses to 12 different images. They are averaged, and the first image is the retrieval target.
+
 ## Quick Run Experiments
 
 Run pretrained checkpoint inference and evaluation for visual retrieval, reconstruction, and captioning.
@@ -199,7 +247,7 @@ Caption/fMRI_caption/caption_fMRI_GT.json
 
 ## Quick Training
 
-Unified training scripts are provided for retraining and ablations. Update dataset paths in the configs or pass CLI arguments before launching.
+Unified training scripts are provided for retraining and ablations. Dataset paths, the feature cache and the split come from the active configuration (`configs/config.yaml`, or the file named by `BRAINFLORA_CONFIG`; see [Data Splits](#data-splits)); CLI arguments override the paths.
 
 Train retrieval encoders:
 
@@ -223,15 +271,21 @@ python Retrieval/train_retrieval.py \
   --output-dir outputs/contrast
 ```
 
-Train the unified encoder for retrieval:
+Each run writes `run_config.json` (configuration, split, number of training samples) and `metrics.json` next to its checkpoints.
+
+Train the unified encoder for retrieval on top of the three single-modality encoders (they stay frozen; only the universal projection is trained). The released unified checkpoint uses `--depth 2`:
 
 ```bash
 python train/train_unified_encoder.py \
   --task retrieval \
   --modalities eeg meg fmri \
+  --encoder_paths eeg=checkpoints/eeg_01-06_01-46_150.pth meg=checkpoints/meg_01-11_14-50_150.pth fmri=checkpoints/fmri_01-18_01-35_150.pth \
+  --depth 2 \
   --gpu cuda:0 \
   --output_dir outputs/contrast
 ```
+
+Evaluate your own checkpoints on all subjects with `eval/reproduce_retrieval.py --eeg-checkpoint ... --meg-checkpoint ... --fmri-checkpoint ... --unified-checkpoint ... --unified-depth 2`.
 
 Train the unified encoder for reconstruction:
 
