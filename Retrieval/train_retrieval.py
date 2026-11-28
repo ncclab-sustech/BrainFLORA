@@ -34,14 +34,17 @@ def default_data_path(modality: str) -> str:
 
 # Training recipe of each modality, as in the original per-modality scripts
 # (retrieval_joint_train_medformer.py, ..._MEG_medformer.py, ..._fMRI_medformer.py):
-#   batch_size  mini-batch size
-#   text_weight weight of the text-feature contrastive loss (the image loss gets 1 - text_weight)
-#   normalize   L2-normalise the neural and image features inside the loss
+#   batch_size         mini-batch size
+#   text_weight        weight of the text-feature contrastive loss (the image loss gets 1 - text_weight)
+#   normalize_targets  L2-normalise the CLIP image features used as targets. The original EEG and fMRI
+#                      loaders (Retrieval/*datasets*.py) stored normalised image features; the loaders in
+#                      data_preparing/ keep the raw CLIP embeddings (norm ~22) for reconstruction.
+#   normalize          L2-normalise the neural and image features inside the loss (MEG script)
 # None of the original scripts clipped gradients.
 RECIPES = {
-    "eeg": {"batch_size": 100, "text_weight": 0.01, "normalize": False},
-    "meg": {"batch_size": 300, "text_weight": 0.0, "normalize": True},
-    "fmri": {"batch_size": 150, "text_weight": 0.01, "normalize": False},
+    "eeg": {"batch_size": 100, "text_weight": 0.01, "normalize_targets": True, "normalize": False},
+    "meg": {"batch_size": 300, "text_weight": 0.0, "normalize_targets": False, "normalize": True},
+    "fmri": {"batch_size": 150, "text_weight": 0.01, "normalize_targets": True, "normalize": False},
 }
 
 DEFAULT_SUBJECTS = {
@@ -163,6 +166,7 @@ def train_one_epoch(
     text_weight: float = 0.0,
     normalize: bool = False,
     grad_clip: float = 0.0,
+    normalize_targets: bool = False,
 ) -> tuple[float, float]:
     load_runtime_modules()
     model.train()
@@ -182,6 +186,8 @@ def train_one_epoch(
         optimizer.zero_grad()
         features = model(data, subject_ids).float()
         logit_scale = model.logit_scale.float()
+        if normalize_targets:
+            img_features = nn.functional.normalize(img_features, dim=-1)
         if normalize:
             loss = loss_fn(
                 nn.functional.normalize(features.flatten(1), dim=-1),
@@ -268,6 +274,12 @@ def parse_args() -> argparse.Namespace:
         default=None,
         help="L2-normalise features inside the loss. Default: MEG only.",
     )
+    parser.add_argument(
+        "--normalize-targets",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="L2-normalise the CLIP image targets. Default: EEG and fMRI.",
+    )
     parser.add_argument("--grad-clip", type=float, default=0.0, help="Gradient-norm clipping (0 = off, as in the paper).")
     parser.add_argument("--save-every", type=int, default=10)
     parser.add_argument("--seed", type=int, default=42)
@@ -289,6 +301,8 @@ def main() -> None:
         args.text_weight = recipe["text_weight"]
     if args.normalize_features is None:
         args.normalize_features = recipe["normalize"]
+    if args.normalize_targets is None:
+        args.normalize_targets = recipe["normalize_targets"]
     data_path = resolve_path(args.data_path or default_data_path(args.modality))
     subjects = args.subjects or DEFAULT_SUBJECTS[args.modality]
     test_subjects = args.test_subjects or [subjects[0]]
@@ -344,6 +358,7 @@ def main() -> None:
             text_weight=args.text_weight,
             normalize=args.normalize_features,
             grad_clip=args.grad_clip,
+            normalize_targets=args.normalize_targets,
         )
         test_loss, test_acc = evaluate(
             args.modality,
