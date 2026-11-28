@@ -35,6 +35,7 @@ wandb:
 split:
   name: paper
   exclude_concepts_file: ""  # concepts removed from every training set (none here)
+  val_concepts_file: ""      # training concepts set aside for model selection (none here)
 
 # CLIP target features (OpenCLIP ViT-H-14 for retrieval and reconstruction)
 features:

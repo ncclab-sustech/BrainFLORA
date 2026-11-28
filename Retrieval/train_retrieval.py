@@ -250,10 +250,11 @@ def main() -> None:
 
     train_dataset = build_dataset(args.modality, data_path, subjects, train=True)
     test_dataset = build_dataset(args.modality, data_path, test_subjects, train=False)
-    from data_preparing.common import apply_training_split, config_path, split_name
+    from data_preparing.common import config_path, split_name, split_training_dataset, validation_top1
 
-    # Remove the held-out concepts of the active split (a no-op for the paper split).
-    train_samples = apply_training_split(train_dataset)
+    # Remove the held-out concepts of the active split and set the validation concepts
+    # aside for model selection (both are no-ops for the paper split).
+    train_samples, val_samples = split_training_dataset(train_dataset)
     train_loader = DataLoader(train_samples, batch_size=args.batch_size, shuffle=True, num_workers=0, drop_last=True)
     test_loader = DataLoader(test_dataset, batch_size=1, shuffle=True, num_workers=0, drop_last=True)
     train_gallery = gallery_features(train_dataset, args.modality, device)
@@ -273,11 +274,17 @@ def main() -> None:
         subjects=subjects,
         test_subjects=test_subjects,
         train_samples=len(train_samples),
+        val_samples=len(val_samples) if val_samples is not None else 0,
         data_path=str(data_path),
     )
     (output_dir / "run_config.json").write_text(json.dumps(run_config, indent=2) + "\n")
     results: list[dict[str, Any]] = []
     main_k = 100 if args.modality == "fmri" else 200
+    best_val, best_val_epoch = -1.0, 0
+
+    def forward_validation(data, subject_names, modality):
+        ids = torch.tensor([subject_number(s) for s in subject_names], dtype=torch.long, device=device)
+        return model(data, ids)
 
     for epoch in range(args.epochs):
         train_loss, train_acc = train_one_epoch(
@@ -305,11 +312,21 @@ def main() -> None:
             "test_loss": test_loss,
             "test_accuracy": test_acc,
         }
+        val_text = ""
+        if val_samples is not None:
+            # Model selection uses the validation concepts only, never the test set.
+            model.eval()
+            row["val_accuracy"] = validation_top1(forward_validation, val_samples, device)
+            if row["val_accuracy"] > best_val:
+                best_val, best_val_epoch = row["val_accuracy"], epoch + 1
+                torch.save(model.state_dict(), checkpoint_dir / "best_val.pth")
+            row["best_val_epoch"] = best_val_epoch
+            val_text = f" | val_acc={row['val_accuracy']:.4f} (best: epoch {best_val_epoch})"
         results.append(row)
         print(
             f"Epoch {epoch + 1}/{args.epochs} | "
             f"train_loss={train_loss:.4f} train_acc={train_acc:.4f} | "
-            f"test_loss={test_loss:.4f} test_acc={test_acc:.4f}"
+            f"test_loss={test_loss:.4f} test_acc={test_acc:.4f}" + val_text
         )
         if (args.save_every > 0 and (epoch + 1) % args.save_every == 0) or epoch + 1 == args.epochs:
             torch.save(model.state_dict(), checkpoint_dir / f"{epoch + 1}.pth")

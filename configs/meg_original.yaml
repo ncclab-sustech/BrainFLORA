@@ -12,3 +12,4 @@ base: clean.yaml
 split:
   name: meg_original
   exclude_concepts_file: ./splits/meg_original_test_concepts.txt
+  val_concepts_file: ""  # usual protocol: all 1,654 remaining concepts are trained on
