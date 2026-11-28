@@ -31,9 +31,9 @@ DEFAULT_SUBJECTS = {
     "fmri": ("01", "02", "03"),
 }
 DEFAULT_IMAGE_DIRS = {
-    "eeg": Path("/vePFS-0x0d/visual/dataset/THINGS_EEG/images_set/test_images"),
-    "meg": Path("/vePFS-0x0d/visual/dataset/THINGS_MEG/images_set_filter/test_images"),
-    "fmri": Path("/vePFS-0x0d/visual/dataset/fmri_dataset/images/test_images"),
+    "eeg": PROJECT_ROOT / "data/THINGS_EEG/images_set/test_images",
+    "meg": PROJECT_ROOT / "data/THINGS_MEG/images_set_filter/test_images",
+    "fmri": PROJECT_ROOT / "data/fmri_dataset/images/test_images",
 }
 FEATURE_MODALITY_DIRS = {
     "eeg": "EEG",

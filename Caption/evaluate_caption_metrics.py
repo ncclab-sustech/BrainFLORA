@@ -14,6 +14,8 @@ import tempfile
 from pathlib import Path
 from typing import Dict, Iterable, List, Mapping, Sequence
 
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CAPTION_ROOT = REPO_ROOT / "Caption"
@@ -38,9 +40,9 @@ DEFAULT_REFERENCES = {
 }
 
 DEFAULT_IMAGE_DIRS = {
-    "eeg": Path("/vePFS-0x0d/visual/dataset/THINGS_EEG/images_set/test_images"),
-    "meg": Path("/vePFS-0x0d/visual/dataset/THINGS_EEG/images_set/test_images"),
-    "fmri": Path("/vePFS-0x0d/visual/dataset/fmri_dataset/images/test_images"),
+    "eeg": PROJECT_ROOT / "data/THINGS_EEG/images_set/test_images",
+    "meg": PROJECT_ROOT / "data/THINGS_EEG/images_set/test_images",
+    "fmri": PROJECT_ROOT / "data/fmri_dataset/images/test_images",
 }
 
 METRICS = [

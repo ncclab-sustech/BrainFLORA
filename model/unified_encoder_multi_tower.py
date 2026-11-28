@@ -12,7 +12,6 @@ import sys
 from dataclasses import dataclass
 from functools import partial
 
-import hydra
 import numpy as np
 import torch
 import torch.nn as nn
