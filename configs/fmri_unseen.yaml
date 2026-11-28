@@ -1,0 +1,17 @@
+# =============================================================================
+# BrainFLORA - THINGS-fMRI without the test concepts in training (single-modality fMRI)
+# =============================================================================
+# Use with:  BRAINFLORA_CONFIG=configs/fmri_unseen.yaml python Retrieval/train_retrieval.py --modality fmri
+#
+# The original THINGS-fMRI split (configs/config.yaml) has 720 training concepts, and the
+# 100 test images belong to 100 of them. Here these 100 concepts are removed from
+# training, which leaves 620 concepts; the test set is unchanged. Compare with
+# configs/paper_fixed.yaml (same features, all 720 concepts) to see how much of the
+# test accuracy comes from having seen other images of the test concepts.
+# For joint training with EEG and MEG use configs/clean.yaml.
+base: paper_fixed.yaml
+
+split:
+  name: fmri_unseen
+  exclude_concepts_file: ./splits/fmri_test_concepts.txt
+  val_concepts_file: ""
