@@ -49,8 +49,14 @@ def resolve_path(path) -> str:
     """Resolve a path from the config relative to the repository root.
 
     Symbolic links are expanded, so that data folders may be links to another disk.
+    If ``BRAINFLORA_DATA_DIR`` is set, paths that start with ``./data/`` are looked up
+    in that folder instead of ``<repository>/data``.
     """
     path = Path(str(path)).expanduser()
+    data_dir = os.environ.get("BRAINFLORA_DATA_DIR")
+    if data_dir and not path.is_absolute() and path.parts[:1] == ("data",):
+        # Keep the data somewhere else (e.g. a fast local disk) without editing the config.
+        return os.path.realpath(Path(data_dir).joinpath(*path.parts[1:]))
     return os.path.realpath(path if path.is_absolute() else PROJECT_ROOT / path)
 
 
