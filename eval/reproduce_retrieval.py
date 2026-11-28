@@ -142,7 +142,7 @@ def normalize_subject(subject: str) -> str:
 
 def resolve_path(path: str | Path) -> Path:
     path = Path(path).expanduser()
-    return path if path.is_absolute() else PROJECT_ROOT / path
+    return (path if path.is_absolute() else PROJECT_ROOT / path).resolve()
 
 
 def torch_load(path: Path, map_location: str | torch.device):
