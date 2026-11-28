@@ -25,14 +25,14 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 DEFAULT_DATA_PATHS = {
-    "eeg": Path("/vePFS-0x0d/visual/dataset/THINGS_EEG/Preprocessed_data_250Hz"),
-    "meg": Path("/vePFS-0x0d/visual/dataset/THINGS_MEG/preprocessed_newsplit"),
-    "fmri": Path("/vePFS-0x0d/visual/dataset/fmri_dataset/Preprocessed"),
+    "eeg": PROJECT_ROOT / "data/THINGS_EEG/Preprocessed_data_250Hz",
+    "meg": PROJECT_ROOT / "data/THINGS_MEG/preprocessed_newsplit",
+    "fmri": PROJECT_ROOT / "data/fmri_dataset/Preprocessed",
 }
 DEFAULT_TEST_IMAGE_DIRS = {
-    "eeg": Path("/vePFS-0x0d/visual/dataset/THINGS_EEG/images_set/test_images"),
-    "meg": Path("/vePFS-0x0d/visual/dataset/THINGS_MEG/images_set_filter/test_images"),
-    "fmri": Path("/vePFS-0x0d/visual/dataset/fmri_dataset/images/test_images"),
+    "eeg": PROJECT_ROOT / "data/THINGS_EEG/images_set/test_images",
+    "meg": PROJECT_ROOT / "data/THINGS_MEG/images_set_filter/test_images",
+    "fmri": PROJECT_ROOT / "data/fmri_dataset/images/test_images",
 }
 DEFAULT_SINGLE_CHECKPOINTS = {
     "eeg": PROJECT_ROOT / "checkpoints/eeg_01-06_01-46_150.pth",

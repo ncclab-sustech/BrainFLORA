@@ -38,7 +38,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 
-DEFAULT_GT_ROOT = Path("/vePFS-0x0d/visual/dataset")
+DEFAULT_GT_ROOT = PROJECT_ROOT / "data"
 DEFAULT_GT_RELATIVE = {
     "eeg": Path("THINGS_EEG/images_set/test_images"),
     "meg": Path("THINGS_MEG/images_set_filter/test_images"),

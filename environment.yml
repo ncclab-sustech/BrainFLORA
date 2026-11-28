@@ -103,4 +103,6 @@ dependencies:
     - murmurhash==1.0.10
     - nbformat==5.7.0
     - networkx==3.2.1
-    - nib
+    - nibabel
+    - omegaconf
+    - open-clip-torch
