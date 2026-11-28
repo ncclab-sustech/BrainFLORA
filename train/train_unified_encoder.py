@@ -124,9 +124,9 @@ def build_arg_parser() -> argparse.ArgumentParser:
         default="fmri",
         help="Modality used for validation during training.",
     )
-    parser.add_argument("--eeg_data_path", default="./data/THINGS_EEG/Preprocessed_data_250Hz")
-    parser.add_argument("--meg_data_path", default="./data/THINGS_MEG/preprocessed_newsplit")
-    parser.add_argument("--fmri_data_path", default="./data/fmri_dataset/Preprocessed")
+    parser.add_argument("--eeg_data_path", default=None, help="Default: eegdataset.data_path of the active config.")
+    parser.add_argument("--meg_data_path", default=None, help="Default: megdataset.data_path of the active config.")
+    parser.add_argument("--fmri_data_path", default=None, help="Default: fmridataset.data_path of the active config.")
     parser.add_argument("--output_dir", default="./outputs/contrast")
     parser.add_argument("--project", default="train_pos_img_text_rep")
     parser.add_argument("--entity", default="sustech_rethinkingbci")
@@ -225,6 +225,12 @@ def load_training_datasets(args: argparse.Namespace, use_caption: bool) -> tuple
         text_features["fmri"] = datasets["fmri"].text_features
         img_features["fmri"] = datasets["fmri"].img_features
 
+    # Remove the held-out concepts of the active split (a no-op for the paper split).
+    from data_preparing.common import apply_training_split
+
+    for modality in args.modalities:
+        datasets[modality] = apply_training_split(datasets[modality])
+
     train_loader = MetaDataLoader(
         eeg_dataset=datasets["eeg"],
         meg_dataset=datasets["meg"],
@@ -267,9 +273,8 @@ def select_train_gallery(features: dict[str, Any], modality: str, device: torch.
 
 
 def select_eval_gallery(features: dict[str, Any], modality: str, device: torch.device, use_caption: bool) -> torch.Tensor:
+    # Test sets hold one image feature per class (see MEGDataset for the MEG gallery).
     selected = features[modality]
-    if not use_caption and modality == "meg":
-        selected = selected[::12]
     selected = pool_image_features(selected).to(device).float()
     return selected
 
@@ -565,6 +570,13 @@ def train(args: argparse.Namespace) -> list[dict[str, float]]:
         print_fn = accelerator.print
     else:
         print_fn = print
+
+    from data_preparing.common import load_config, resolve_path
+
+    cfg = load_config()
+    args.eeg_data_path = resolve_path(args.eeg_data_path or cfg.eegdataset.data_path)
+    args.meg_data_path = resolve_path(args.meg_data_path or cfg.megdataset.data_path)
+    args.fmri_data_path = resolve_path(args.fmri_data_path or cfg.fmridataset.data_path)
 
     device = get_device(args, accelerator)
     encoder_paths = parse_encoder_paths(args.encoder_paths)

@@ -181,6 +181,7 @@ class MetaMEGDataset():
         self.text = sub_meg_dataset.text
         self.img = sub_meg_dataset.img
         self.meg_data = sub_meg_dataset.data
+        self.n_cls = sub_meg_dataset.n_cls  # from the image folders of the active split
 
     def __getitem__(self, index):
         """Get item by index with all associated metadata."""
