@@ -75,7 +75,7 @@ def subject_number(subject: str) -> int:
 
 def resolve_path(path: str | Path) -> Path:
     path = Path(path).expanduser()
-    return path if path.is_absolute() else PROJECT_ROOT / path
+    return (path if path.is_absolute() else PROJECT_ROOT / path).resolve()
 
 
 def load_runtime_modules() -> None:

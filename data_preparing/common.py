@@ -43,9 +43,12 @@ def load_config():
 
 
 def resolve_path(path) -> str:
-    """Resolve a path from the config relative to the repository root."""
+    """Resolve a path from the config relative to the repository root.
+
+    Symbolic links are expanded, so that data folders may be links to another disk.
+    """
     path = Path(str(path)).expanduser()
-    return str(path if path.is_absolute() else PROJECT_ROOT / path)
+    return os.path.realpath(path if path.is_absolute() else PROJECT_ROOT / path)
 
 
 def split_name() -> str:
@@ -65,7 +68,7 @@ def feature_cache_path(filename: str) -> str:
     )
     cache_dir = resolve_path(cache_dir)
     os.makedirs(cache_dir, exist_ok=True)
-    return os.path.join(cache_dir, filename)
+    return os.path.realpath(os.path.join(cache_dir, filename))
 
 
 def create_openclip(model_type: str, device: str):
