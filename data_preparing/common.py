@@ -32,14 +32,17 @@ def load_config():
     """Load (once) the active YAML configuration."""
     global _CFG
     if _CFG is None:
-        path = config_path()
-        cfg = OmegaConf.load(path)
-        # ``base: other.yaml`` (relative to this file) is loaded first and overridden.
-        base = cfg.pop("base", None)
-        if base:
-            cfg = OmegaConf.merge(OmegaConf.load(path.parent / str(base)), cfg)
-        _CFG = cfg
+        _CFG = _load_with_base(config_path())
     return _CFG
+
+
+def _load_with_base(path: Path):
+    """Load a YAML file; ``base: other.yaml`` (relative to it) is loaded first and overridden."""
+    cfg = OmegaConf.load(path)
+    base = cfg.pop("base", None)
+    if base:
+        cfg = OmegaConf.merge(_load_with_base(path.parent / str(base)), cfg)
+    return cfg
 
 
 def resolve_path(path) -> str:
