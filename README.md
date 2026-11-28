@@ -127,7 +127,7 @@ BRAINFLORA_CONFIG=configs/clean.yaml python utils/precompute_features.py
 
 These were found while rebuilding the splits. The paper configuration uses the released files unchanged; `configs/paper_fixed.yaml` is the paper split with both pairings corrected, and the clean configuration does not have these issues.
 
-- **fMRI training targets.** The fMRI trials of a concept are stored in file-name order of its 12 images, but the released `fMRI_ViT-H-14_features_train.pt` lists the 12 images of each concept in directory order. With this file, about 91% of the fMRI training trials are paired with the CLIP feature of another image of the same concept. The test features are not affected. Retraining with the file as released gives 10.0-11.7% Top-1; putting the same features in file-name order (`configs/paper_fixed.yaml`) gives 15.3% (see [Reproduction Results](#reproduction-results)). The released fMRI checkpoint (24.7%) is well above both, so it was most likely not trained with the released ordering.
+- **fMRI training targets.** The fMRI trials of a concept are stored in file-name order of its 12 images, but the released `fMRI_ViT-H-14_features_train.pt` lists the 12 images of each concept in directory order. With this file, about 91% of the fMRI training trials are paired with the CLIP feature of another image of the same concept. The test features are not affected. `configs/paper_fixed.yaml` uses the same feature values in file-name order.
 - **MEG training targets.** In the THINGS-EEG2-aligned MEG re-split, the trials follow the THINGS concept order while the image folders are numbered alphabetically. The two orders differ for 17 training concepts (`camera1`, `camera2`, `camera_lens`, `chicken1`, `chicken2`, `chicken_wire`, `crystal1`, `crystal2`, `crystal_ball`, `hot-air_balloon`, `hot-water_bottle`, `hot_chocolate`, `hot_tub`, `ice-cream_cone`, `ice_cream`, `pepper2`, `pepper_mill`), whose trials (1% of the training set) are paired with the images of a neighbouring concept. The test set is not affected. `utils/build_clean_split.py meg --check-against ...` prints the list.
 - **MEG test trials.** In the paper split, the 12 MEG test trials of a concept are responses to 12 different images. They are averaged, and the first image is the retrieval target.
 
@@ -143,19 +143,11 @@ Full-set retrieval accuracy in %, mean over subjects (EEG and MEG: 200-way; fMRI
 | BrainFLORA-uni, released checkpoints | 25.25 / 57.35 | 8.62 / 24.38 | 24.67 / 53.33 |
 | BrainFLORA-multi, paper (Table 1) | 25.05 / 56.35 | 6.88 / 23.38 | 28.33 / 63.33 |
 | BrainFLORA-multi, released checkpoint (epoch 60) | 21.30 / 48.80 | 8.25 / 28.00 | 20.67 / 52.67 |
+| BrainFLORA-multi, retrained on the released encoders (epoch 60) | 25.85 / 57.20 | 8.75 / 22.88 | 25.00 / 55.33 |
 
-The single-modality checkpoints match the paper closely. The released unified checkpoint does not reproduce the BrainFLORA-multi row.
+The single-modality checkpoints match the paper closely. The released unified checkpoint does not reproduce the BrainFLORA-multi row; retraining the universal projection on the released encoders with `train/train_unified_encoder.py --task retrieval --depth 2 --epochs 60` does (last row; between epochs 10 and 60 the full-set Top-1 stays within 25.8-28.5 for EEG, 7.8-9.3 for MEG and 24.7-27.3 for fMRI).
 
-**Retrained from scratch** with the default settings of this repository (`Retrieval/train_retrieval.py`, 150 epochs, batch size 100, learning rate 3e-4, seed 42; last epoch unless stated):
-
-| fMRI, single modality | Training concepts | Top-1 | Top-5 |
-| --- | --- | --- | --- |
-| Paper split, released feature file (`configs/config.yaml`), two runs | 720 | 10.00, 11.67 | 32.67, 36.67 |
-| Paper split, corrected pairing (`configs/paper_fixed.yaml`) | 720 | 15.33 | 46.33 |
-| Clean split (`configs/clean.yaml`), last epoch | 416 | 11.00 | 36.33 |
-| Clean split, checkpoint selected on the validation concepts | 416 | 10.33 | 36.67 |
-
-With 300 test trials, one trial is 0.33 points, and two runs of the same configuration differ by 1.7 points. Retraining with the default settings does not reach the released fMRI checkpoint (24.67); the settings that produced it are not recorded in this repository.
+**Training recipes.** `Retrieval/train_retrieval.py` uses the recipe of the original per-modality scripts: EEG batch size 100, fMRI batch size 150, both with a 0.99 image + 0.01 text contrastive loss; MEG batch size 300 with the image loss on L2-normalised features; AdamW, learning rate 3e-4, 150 epochs, no gradient clipping. Between June and November 2026 this script trained all modalities with one recipe (batch size 100, image loss only, gradient-norm clipping at 1.0), which gives clearly lower accuracy (fMRI: 10.0-11.7 Top-1 instead of the 24.67 of the released checkpoint); results obtained with that version should not be compared with the paper.
 
 ## Quick Run Experiments
 
