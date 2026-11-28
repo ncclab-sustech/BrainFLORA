@@ -152,7 +152,7 @@ def build_dataset(modality: str, subject: str, data_paths: dict[str, Path], use_
 
 
 def candidate_img_features(dataset, modality: str) -> torch.Tensor:
-    return dataset.img_features[::12] if modality == "meg" else dataset.img_features
+    return dataset.img_features  # one feature per test class for every modality
 
 
 def feature_path(root: Path, modality: str, subject: str, condition: str) -> Path:

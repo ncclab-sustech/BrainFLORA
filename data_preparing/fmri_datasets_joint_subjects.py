@@ -20,19 +20,24 @@ from transformers import (
 from diffusers.utils import load_image
 import open_clip
 
-# Set up proxy and device
-proxy = 'http://10.20.37.38:7890'
-os.environ['http_proxy'] = proxy
-os.environ['https_proxy'] = proxy
-device = "cuda:5" if torch.cuda.is_available() else "cpu"
+from data_preparing.common import (
+    create_openclip,
+    encode_images,
+    feature_cache_path,
+    feature_device,
+    load_config,
+    resolve_path,
+)
 
-# Load configuration (relative to project root)
+# Device used to pre-compute CLIP features (override with BRAINFLORA_FEATURE_DEVICE)
+device = feature_device()
+
+# Active configuration: configs/config.yaml unless BRAINFLORA_CONFIG is set
 _current_dir = os.path.dirname(os.path.abspath(__file__))
 _project_root = os.path.dirname(_current_dir)
-cfg = OmegaConf.load(os.path.join(_project_root, "configs/config.yaml"))
-cfg = OmegaConf.structured(cfg)
-img_directory_training = cfg.fmridataset.img_directory_training
-img_directory_test = cfg.fmridataset.img_directory_test
+cfg = load_config()
+img_directory_training = resolve_path(cfg.fmridataset.img_directory_training)
+img_directory_test = resolve_path(cfg.fmridataset.img_directory_test)
 
 class CLIPEncoder(nn.Module):
     """CLIP vision encoder for image feature extraction"""
@@ -127,10 +132,10 @@ class fMRIDataset(Dataset):
         # Determine feature filename based on settings
         if self.use_caption:
             model_type = 'ViT-L-14'
-            features_filename = os.path.join(_current_dir, f'fMRI_{model_type}_features_multimodal_train.pt') if self.train else os.path.join(_current_dir, f'fMRI_{model_type}_features_multimodal_test.pt')
+            features_filename = feature_cache_path(f'fMRI_{model_type}_features_multimodal_train.pt') if self.train else feature_cache_path(f'fMRI_{model_type}_features_multimodal_test.pt')
         else:
             model_type = 'ViT-H-14'     
-            features_filename = os.path.join(_current_dir, f'fMRI_{model_type}_features_train.pt') if self.train else os.path.join(_current_dir, f'fMRI_{model_type}_features_test.pt')
+            features_filename = feature_cache_path(f'fMRI_{model_type}_features_train.pt') if self.train else feature_cache_path(f'fMRI_{model_type}_features_test.pt')
 
         # Load or compute features
         if os.path.exists(features_filename):
@@ -150,8 +155,7 @@ class fMRIDataset(Dataset):
                     'text_features': torch.zeros((self.img_features.shape[0], 1, 1024)).cpu()
                 }, features_filename)
             else:                
-                self.vlmodel, self.preprocess_train, feature_extractor = open_clip.create_model_and_transforms(
-                    model_type, pretrained='laion2b_s32b_b79k', precision='fp32', device=device)
+                self.vlmodel, self.preprocess_train = create_openclip(model_type, device)
                 
                 self.text_features = self.Textencoder(self.text)
                 self.img_features = self.ImageEncoder(self.img)
@@ -186,7 +190,7 @@ class fMRIDataset(Dataset):
         all_folders.sort()
         images = [os.path.join(os.path.join(img_directory, folder), img) 
                  for folder in all_folders 
-                 for img in os.listdir(os.path.join(img_directory, folder)) 
+                 for img in sorted(os.listdir(os.path.join(img_directory, folder))) 
                  if img.lower().endswith(('.png', '.jpg', '.jpeg'))]
 
         # Load fMRI data for each subject
@@ -255,14 +259,17 @@ class fMRIDataset(Dataset):
         text_inputs = torch.cat([open_clip.tokenize(t) for t in text]).to(device)
         with torch.no_grad():
             text_features = self.vlmodel.encode_text(text_inputs)
-        return text_features
+        return text_features.cpu()
         
     def ImageEncoder(self, images, use_caption=False):
         """Encode images in batches"""
         batch_size = 20
         image_features_list = []
         transform = transforms.ToTensor()
-        
+
+        if not use_caption:
+            return encode_images(self.vlmodel, self.preprocess_train, images, device)
+
         # Select appropriate preprocessing and encoder
         if use_caption:
             encoder = self.clip_encoder
@@ -277,8 +284,8 @@ class fMRIDataset(Dataset):
             image_inputs = torch.stack([preprocess_fn(img) for img in batch_images])
 
             with torch.no_grad():
-                image_features = encoder.encode_image(image_inputs)
-            image_features_list.append(image_features)
+                image_features = encoder.encode_image(image_inputs.to(device))
+            image_features_list.append(image_features.cpu())
             del batch_images
 
         return torch.cat(image_features_list, dim=0)

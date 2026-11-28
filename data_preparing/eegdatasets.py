@@ -20,21 +20,26 @@ from transformers import (
 from diffusers.utils import load_image
 import open_clip
 
-# Set up proxy and device
-proxy = 'http://127.0.0.1:7890'
-os.environ['http_proxy'] = proxy
-os.environ['https_proxy'] = proxy
-device = "cuda" if torch.cuda.is_available() else "cpu"
+from data_preparing.common import (
+    create_openclip,
+    encode_images,
+    feature_cache_path,
+    feature_device,
+    load_config,
+    resolve_path,
+)
 
-# Load configuration (relative to project root)
+# Device used to pre-compute CLIP features (override with BRAINFLORA_FEATURE_DEVICE)
+device = feature_device()
+
+# Active configuration: configs/config.yaml unless BRAINFLORA_CONFIG is set
 _current_dir = os.path.dirname(os.path.abspath(__file__))
 _project_root = os.path.dirname(_current_dir)
-cfg = OmegaConf.load(os.path.join(_project_root, "configs/config.yaml"))
-cfg = OmegaConf.structured(cfg)
+cfg = load_config()
 
 # Dataset paths
-img_directory_training = cfg.eegdataset.img_directory_training
-img_directory_test = cfg.eegdataset.img_directory_test
+img_directory_training = resolve_path(cfg.eegdataset.img_directory_training)
+img_directory_test = resolve_path(cfg.eegdataset.img_directory_test)
 
 class CLIPEncoder(nn.Module):
     """CLIP model encoder for image features extraction"""
@@ -133,12 +138,10 @@ class EEGDataset():
         # Define features filename based on settings
         model_type = 'ViT-L-14' if use_caption else 'ViT-H-14'
         split = 'train' if train else 'test'
-        modality = 'multimodal' if use_caption else ''
+        modality = 'multimodal_' if use_caption else ''
         # Features file path (relative to project root)
-        features_filename = os.path.join(
-            _current_dir,
-            f'{model_type}_features_{modality}{split}.pt'
-        )
+        self.model_type = model_type
+        features_filename = feature_cache_path(f'{model_type}_features_{modality}{split}.pt')
         
         # Load or compute features
         if os.path.exists(features_filename):
@@ -158,6 +161,7 @@ class EEGDataset():
                     'text_features': torch.zeros((self.img_features.shape[0], 1, 1024)).cpu()               
                 }, features_filename)
             else:                
+                self.vlmodel, self.preprocess_train = create_openclip(model_type, device)
                 self.text_features = self.Textencoder(self.text)
                 self.img_features = self.ImageEncoder(self.img)
                 torch.save({
@@ -345,10 +349,10 @@ class EEGDataset():
         text_inputs = torch.cat([open_clip.tokenize(t) for t in text]).to(device)
 
         with torch.no_grad():
-            text_features = vlmodel.encode_text(text_inputs)
+            text_features = self.vlmodel.encode_text(text_inputs)
         
         text_features = F.normalize(text_features, dim=-1).detach()
-        return text_features
+        return text_features.cpu()
 
     def ImageEncoder(self, images, use_caption=False):
         """Encode images using CLIP or custom encoder"""
@@ -363,18 +367,9 @@ class EEGDataset():
                 
                 with torch.no_grad():
                     image_feature = self.clip_encoder.encode_image(image_inputs)
-                image_features_list.append(image_feature)
+                image_features_list.append(image_feature.cpu())
         else:
-            vlmodel, preprocess_train, feature_extractor = open_clip.create_model_and_transforms(
-                model_type, pretrained='laion2b_s32b_b79k', precision='fp32', device=device)
-            
-            for i in range(0, len(images), batch_size):
-                batch_images = images[i:i + batch_size]
-                image_inputs = torch.stack([preprocess_train(Image.open(img).convert("RGB")) for img in batch_images])
-
-                with torch.no_grad():
-                    batch_image_features = vlmodel.encode_image(image_inputs)
-                image_features_list.append(batch_image_features)
+            return encode_images(self.vlmodel, self.preprocess_train, images, device)
 
         image_features = torch.cat(image_features_list, dim=0)                        
         return image_features

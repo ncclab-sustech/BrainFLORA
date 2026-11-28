@@ -1,0 +1,30 @@
+# =============================================================================
+# BrainFLORA - concept-disjoint ("clean") split
+# =============================================================================
+# Use with:  BRAINFLORA_CONFIG=configs/clean.yaml python <script> ...
+#
+# Differences from configs/config.yaml (the split used in the paper):
+#   * Every dataset keeps its own original test set:
+#       THINGS-EEG2  200 test concepts (80 repetitions each)
+#       THINGS-MEG   200 test images   (12 repetitions each)   <- not the EEG2 re-split
+#       THINGS-fMRI  100 test images   (12 repetitions each)
+#   * A concept that is a test concept of any dataset is removed from all three
+#     training sets (splits/clean_exclude_concepts.txt, 372 concepts).
+#   * CLIP targets are computed with the deterministic OpenCLIP transform, with the
+#     images of every concept in file-name order.
+#
+# Build the MEG files and the concept list with utils/build_clean_split.py.
+base: config.yaml
+
+split:
+  name: clean
+  exclude_concepts_file: ./splits/clean_exclude_concepts.txt
+
+features:
+  cache_dir: ./data/features/clean
+  image_transform: val
+
+megdataset:
+  img_directory_training: ./data/THINGS_MEG/images_set_orig/training_images
+  img_directory_test: ./data/THINGS_MEG/images_set_orig/test_images
+  data_path: ./data/THINGS_MEG/preprocessed_orig

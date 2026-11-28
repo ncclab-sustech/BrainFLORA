@@ -25,17 +25,20 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-DEFAULT_DATA_PATHS = {
-    "eeg": Path("/vePFS-0x0d/visual/dataset/THINGS_EEG/Preprocessed_data_250Hz"),
-    "meg": Path("/vePFS-0x0d/visual/dataset/THINGS_MEG/preprocessed_newsplit"),
-    "fmri": Path("/vePFS-0x0d/visual/dataset/fmri_dataset/Preprocessed"),
-}
+CONFIG_SECTIONS = {"eeg": "eegdataset", "meg": "megdataset", "fmri": "fmridataset"}
 
-DEFAULT_TEST_IMAGE_DIRS = {
-    "eeg": Path("/vePFS-0x0d/visual/dataset/THINGS_EEG/images_set/test_images"),
-    "meg": Path("/vePFS-0x0d/visual/dataset/THINGS_MEG/images_set_filter/test_images"),
-    "fmri": Path("/vePFS-0x0d/visual/dataset/fmri_dataset/images/test_images"),
-}
+
+def config_data_path(modality: str) -> Path:
+    from data_preparing.common import load_config, resolve_path
+
+    return Path(resolve_path(load_config()[CONFIG_SECTIONS[modality]].data_path))
+
+
+def config_test_image_dir(modality: str) -> Path:
+    from data_preparing.common import load_config, resolve_path
+
+    return Path(resolve_path(load_config()[CONFIG_SECTIONS[modality]].img_directory_test))
+
 
 DEFAULT_SINGLE_CHECKPOINTS = {
     "eeg": PROJECT_ROOT / "checkpoints/eeg_01-06_01-46_150.pth",
@@ -203,8 +206,7 @@ def build_dataset(modality: str, subject: str, data_paths: dict[str, Path]):
 
 
 def candidate_img_features(dataset, modality: str) -> torch.Tensor:
-    if modality == "meg":
-        return dataset.img_features[::12]
+    # Every test dataset holds one image feature per class (see MEGDataset for MEG).
     return dataset.img_features
 
 
@@ -228,6 +230,7 @@ def build_unified_model(
     device: torch.device,
     single_checkpoints: dict[str, Path],
     unified_checkpoint: Path,
+    depth: int = 2,
 ):
     load_runtime_modules()
     for modality, checkpoint in single_checkpoints.items():
@@ -238,9 +241,9 @@ def build_unified_model(
         {modality: str(path) for modality, path in single_checkpoints.items()},
         device=device,
         num_experts=5,
-        num_heads=2,
-        ff_dim=128,
-        num_layers=2,
+        num_heads=depth,
+        ff_dim=64 * depth,
+        num_layers=depth,
     )
     state = torch_load(unified_checkpoint, map_location=device)
     model.load_state_dict(state, strict=True)
@@ -413,16 +416,22 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--subjects", nargs="*", default=None, help="Optional subset, e.g. sub-01 02")
     parser.add_argument("--k-values", nargs="+", type=int, default=[2, 4, 10, 50, 100, 200])
     parser.add_argument("--output-dir", type=Path, default=PROJECT_ROOT / "outputs/reproduction")
-    parser.add_argument("--eeg-data-path", type=Path, default=DEFAULT_DATA_PATHS["eeg"])
-    parser.add_argument("--meg-data-path", type=Path, default=DEFAULT_DATA_PATHS["meg"])
-    parser.add_argument("--fmri-data-path", type=Path, default=DEFAULT_DATA_PATHS["fmri"])
-    parser.add_argument("--eeg-image-dir", type=Path, default=DEFAULT_TEST_IMAGE_DIRS["eeg"])
-    parser.add_argument("--meg-image-dir", type=Path, default=DEFAULT_TEST_IMAGE_DIRS["meg"])
-    parser.add_argument("--fmri-image-dir", type=Path, default=DEFAULT_TEST_IMAGE_DIRS["fmri"])
+    parser.add_argument("--eeg-data-path", type=Path, default=None, help="Default: from the active config.")
+    parser.add_argument("--meg-data-path", type=Path, default=None, help="Default: from the active config.")
+    parser.add_argument("--fmri-data-path", type=Path, default=None, help="Default: from the active config.")
+    parser.add_argument("--eeg-image-dir", type=Path, default=None, help="Default: from the active config.")
+    parser.add_argument("--meg-image-dir", type=Path, default=None, help="Default: from the active config.")
+    parser.add_argument("--fmri-image-dir", type=Path, default=None, help="Default: from the active config.")
     parser.add_argument("--eeg-checkpoint", type=Path, default=DEFAULT_SINGLE_CHECKPOINTS["eeg"])
     parser.add_argument("--meg-checkpoint", type=Path, default=DEFAULT_SINGLE_CHECKPOINTS["meg"])
     parser.add_argument("--fmri-checkpoint", type=Path, default=DEFAULT_SINGLE_CHECKPOINTS["fmri"])
     parser.add_argument("--unified-checkpoint", type=Path, default=DEFAULT_UNIFIED_CHECKPOINT)
+    parser.add_argument(
+        "--unified-depth",
+        type=int,
+        default=2,
+        help="--depth used to train the unified checkpoint (2 for the released one).",
+    )
     parser.add_argument(
         "--no-paper-comparison",
         action="store_true",
@@ -436,14 +445,14 @@ def main() -> None:
     set_seed(args.seed)
     device = torch.device(args.device if args.device.startswith("cuda") and torch.cuda.is_available() else "cpu")
     data_paths = {
-        "eeg": resolve_path(args.eeg_data_path),
-        "meg": resolve_path(args.meg_data_path),
-        "fmri": resolve_path(args.fmri_data_path),
+        "eeg": resolve_path(args.eeg_data_path or config_data_path("eeg")),
+        "meg": resolve_path(args.meg_data_path or config_data_path("meg")),
+        "fmri": resolve_path(args.fmri_data_path or config_data_path("fmri")),
     }
     image_dirs = {
-        "eeg": resolve_path(args.eeg_image_dir),
-        "meg": resolve_path(args.meg_image_dir),
-        "fmri": resolve_path(args.fmri_image_dir),
+        "eeg": resolve_path(args.eeg_image_dir or config_test_image_dir("eeg")),
+        "meg": resolve_path(args.meg_image_dir or config_test_image_dir("meg")),
+        "fmri": resolve_path(args.fmri_image_dir or config_test_image_dir("fmri")),
     }
     configure_dataset_image_dirs(image_dirs)
     single_checkpoints = {
@@ -460,7 +469,7 @@ def main() -> None:
             if model_kind == "single":
                 model = build_single_model(modality, device, single_checkpoints)
             elif model is None:
-                model = build_unified_model(device, single_checkpoints, unified_checkpoint)
+                model = build_unified_model(device, single_checkpoints, unified_checkpoint, args.unified_depth)
 
             subjects = [normalize_subject(s) for s in args.subjects] if args.subjects else SUBJECTS[modality]
             subjects = [sub for sub in subjects if sub in SUBJECTS[modality]]

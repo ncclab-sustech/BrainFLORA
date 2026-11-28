@@ -23,15 +23,36 @@ wandb:
   tags: ["multimodal", "neural-decoding"]
 
 # -----------------------------------------------------------------------------
+# Data split
+# -----------------------------------------------------------------------------
+# "paper": the split used for all results in the paper.
+#   EEG  - THINGS-EEG2 split (1,654 training concepts, 200 test concepts).
+#   MEG  - THINGS-MEG training trials re-split to the THINGS-EEG2 concepts
+#          (1,654 training concepts; 200 test concepts with 12 different exemplars each).
+#   fMRI - original THINGS-fMRI split (720 training concepts, 100 test images whose
+#          concepts are also training concepts).
+# See configs/clean.yaml for the concept-disjoint split.
+split:
+  name: paper
+  exclude_concepts_file: ""  # concepts removed from every training set (none here)
+
+# CLIP target features (OpenCLIP ViT-H-14 for retrieval and reconstruction)
+features:
+  cache_dir: ./data_preparing        # where the *_features_{train,test}.pt files live
+  openclip_pretrained: laion2b_s32b_b79k   # OpenCLIP tag or a local weight file
+  image_transform: train             # "train" (random resized crop, as in the paper) or "val"
+
+# -----------------------------------------------------------------------------
 # Dataset Configuration
 # -----------------------------------------------------------------------------
-# Modify paths according to your dataset location
+# Modify paths according to your dataset location (relative paths start at the
+# repository root).
 
 eegdataset:
   name: "THINGS-EEG"
   img_directory_training: ./data/THINGS_EEG/images_set/training_images
   img_directory_test: ./data/THINGS_EEG/images_set/test_images
-  data_path: ./data/THINGS_EEG/preprocessed
+  data_path: ./data/THINGS_EEG/Preprocessed_data_250Hz
   num_channels: 63
   seq_len: 250
   sampling_rate: 250
@@ -39,19 +60,19 @@ eegdataset:
 
 megdataset:
   name: "THINGS-MEG"
-  img_directory_training: ./data/THINGS_MEG/images_set/training_images
-  img_directory_test: ./data/THINGS_MEG/images_set/test_images
-  data_path: ./data/THINGS_MEG/preprocessed
-  num_channels: 222
-  seq_len: 281
-  sampling_rate: 1000
+  img_directory_training: ./data/THINGS_MEG/images_set_filter/training_images
+  img_directory_test: ./data/THINGS_MEG/images_set_filter/test_images
+  data_path: ./data/THINGS_MEG/preprocessed_newsplit
+  num_channels: 271
+  seq_len: 201
+  sampling_rate: 200
   val_ratio: 0.1
 
 fmridataset:
   name: "THINGS-fMRI"
   img_directory_training: ./data/fmri_dataset/images/train_images
   img_directory_test: ./data/fmri_dataset/images/test_images
-  data_path: ./data/fmri_dataset/preprocessed
+  data_path: ./data/fmri_dataset/Preprocessed
   num_voxels: 1280
   val_ratio: 0.1
 

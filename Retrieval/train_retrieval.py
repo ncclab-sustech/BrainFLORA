@@ -22,11 +22,16 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-DEFAULT_DATA_PATHS = {
-    "eeg": "./data/THINGS_EEG/Preprocessed_data_250Hz",
-    "meg": "./data/THINGS_MEG/preprocessed_newsplit",
-    "fmri": "./data/fmri_dataset/Preprocessed",
-}
+CONFIG_SECTIONS = {"eeg": "eegdataset", "meg": "megdataset", "fmri": "fmridataset"}
+
+
+def default_data_path(modality: str) -> str:
+    """Pre-processed data folder of a modality in the active configuration."""
+    from data_preparing.common import load_config
+
+    return str(load_config()[CONFIG_SECTIONS[modality]].data_path)
+
+
 DEFAULT_SUBJECTS = {
     "eeg": [f"sub-{i:02d}" for i in range(1, 11)],
     "meg": [f"sub-{i:02d}" for i in range(1, 5)],
@@ -117,9 +122,15 @@ def build_model(modality: str) -> nn.Module:
 
 
 def gallery_features(dataset, modality: str, device: torch.device) -> torch.Tensor:
+    """One image feature per class, indexed by label.
+
+    Training sets store one feature per image (10 per EEG concept, 12 per MEG/fMRI
+    concept), so the first image of every concept is used for the running training
+    accuracy. Test sets already hold one image per class.
+    """
     features = dataset.img_features
-    if modality == "meg":
-        features = features[::12]
+    if dataset.train:
+        features = features[:: (10 if modality == "eeg" else 12)]
     return features.to(device).float()
 
 
@@ -225,31 +236,46 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--gpu", default="cuda:0")
     parser.add_argument("--device", choices=["cpu", "gpu"], default="gpu")
     parser.add_argument("--max-batches", type=int, default=None, help="Optional smoke-test batch limit per epoch.")
+    parser.add_argument("--name", default=None, help="Run name (default: current date and time).")
     return parser.parse_args()
 
 
 def main() -> None:
     args = parse_args()
     set_seed(args.seed)
-    data_path = resolve_path(args.data_path or DEFAULT_DATA_PATHS[args.modality])
+    data_path = resolve_path(args.data_path or default_data_path(args.modality))
     subjects = args.subjects or DEFAULT_SUBJECTS[args.modality]
     test_subjects = args.test_subjects or [subjects[0]]
     device = torch.device(args.gpu if args.device == "gpu" and torch.cuda.is_available() else "cpu")
 
     train_dataset = build_dataset(args.modality, data_path, subjects, train=True)
     test_dataset = build_dataset(args.modality, data_path, test_subjects, train=False)
-    train_loader = DataLoader(train_dataset, batch_size=args.batch_size, shuffle=True, num_workers=0, drop_last=True)
+    from data_preparing.common import apply_training_split, config_path, split_name
+
+    # Remove the held-out concepts of the active split (a no-op for the paper split).
+    train_samples = apply_training_split(train_dataset)
+    train_loader = DataLoader(train_samples, batch_size=args.batch_size, shuffle=True, num_workers=0, drop_last=True)
     test_loader = DataLoader(test_dataset, batch_size=1, shuffle=True, num_workers=0, drop_last=True)
     train_gallery = gallery_features(train_dataset, args.modality, device)
     test_gallery = gallery_features(test_dataset, args.modality, device)
     model = build_model(args.modality).to(device)
     optimizer = AdamW(model.parameters(), lr=args.lr)
 
-    run_name = dt.datetime.now().strftime("%m-%d_%H-%M")
+    run_name = args.name or dt.datetime.now().strftime("%m-%d_%H-%M")
     output_dir = resolve_path(args.output_dir) / args.modality / run_name
     checkpoint_dir = resolve_path(args.checkpoint_dir) / args.modality / run_name
     output_dir.mkdir(parents=True, exist_ok=True)
     checkpoint_dir.mkdir(parents=True, exist_ok=True)
+    run_config = {key: str(value) if isinstance(value, Path) else value for key, value in vars(args).items()}
+    run_config.update(
+        config=str(config_path()),
+        split=split_name(),
+        subjects=subjects,
+        test_subjects=test_subjects,
+        train_samples=len(train_samples),
+        data_path=str(data_path),
+    )
+    (output_dir / "run_config.json").write_text(json.dumps(run_config, indent=2) + "\n")
     results: list[dict[str, Any]] = []
     main_k = 100 if args.modality == "fmri" else 200
 
@@ -285,10 +311,10 @@ def main() -> None:
             f"train_loss={train_loss:.4f} train_acc={train_acc:.4f} | "
             f"test_loss={test_loss:.4f} test_acc={test_acc:.4f}"
         )
-        if args.save_every > 0 and (epoch + 1) % args.save_every == 0:
+        if (args.save_every > 0 and (epoch + 1) % args.save_every == 0) or epoch + 1 == args.epochs:
             torch.save(model.state_dict(), checkpoint_dir / f"{epoch + 1}.pth")
+        (output_dir / "metrics.json").write_text(json.dumps(results, indent=2) + "\n")
 
-    (output_dir / "metrics.json").write_text(json.dumps(results, indent=2) + "\n")
     print(f"Wrote {output_dir / 'metrics.json'}")
 
 

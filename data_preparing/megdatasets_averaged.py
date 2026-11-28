@@ -13,18 +13,24 @@ import open_clip
 import json
 from omegaconf import OmegaConf
 
-# Set device configuration
-cuda_device_count = torch.cuda.device_count()
-print(cuda_device_count)
-device = "cuda:2" if torch.cuda.is_available() else "cpu"
+from data_preparing.common import (
+    create_openclip,
+    encode_images,
+    feature_cache_path,
+    feature_device,
+    load_config,
+    resolve_path,
+)
 
-# Load configuration (relative to project root)
+# Device used to pre-compute CLIP features (override with BRAINFLORA_FEATURE_DEVICE)
+device = feature_device()
+
+# Active configuration: configs/config.yaml unless BRAINFLORA_CONFIG is set
 _current_dir = os.path.dirname(os.path.abspath(__file__))
 _project_root = os.path.dirname(_current_dir)
-cfg = OmegaConf.load(os.path.join(_project_root, "configs/config.yaml"))
-cfg = OmegaConf.structured(cfg)
-img_directory_training = cfg.megdataset.img_directory_training
-img_directory_test = cfg.megdataset.img_directory_test
+cfg = load_config()
+img_directory_training = resolve_path(cfg.megdataset.img_directory_training)
+img_directory_test = resolve_path(cfg.megdataset.img_directory_test)
 
 
 class CLIPEncoder(nn.Module):
@@ -122,15 +128,15 @@ class MEGDataset():
         if self.use_caption:
             model_type = 'ViT-L-14'
             # Features file path (relative to this directory)
-            features_filename = os.path.join(
-                _current_dir, f'newsplit_MEG_{model_type}_features_multimodal_train.pt' 
+            features_filename = feature_cache_path(
+                f'newsplit_MEG_{model_type}_features_multimodal_train.pt' 
                 if self.train else 
                 f'newsplit_MEG_{model_type}_features_multimodal_test.pt')
         else:
             model_type = 'ViT-H-14'     
             # Features file path (relative to this directory)
-            features_filename = os.path.join(
-                _current_dir, f'newsplit_MEG_{model_type}_features_train.pt' 
+            features_filename = feature_cache_path(
+                f'newsplit_MEG_{model_type}_features_train.pt' 
                 if self.train else 
                 f'newsplit_MEG_{model_type}_features_test.pt')
 
@@ -152,8 +158,7 @@ class MEGDataset():
                     'text_features': torch.zeros((self.img_features.shape[0], 1, 1024)).cpu()
                 }, features_filename)
             else:                
-                self.vlmodel, self.preprocess_train, feature_extractor = open_clip.create_model_and_transforms(
-                    model_type, pretrained='laion2b_s32b_b79k', precision='fp32', device=device)
+                self.vlmodel, self.preprocess_train = create_openclip(model_type, device)
                 
                 self.text_features = self.Textencoder(self.text)
                 self.img_features = self.ImageEncoder(self.img)
@@ -161,6 +166,16 @@ class MEGDataset():
                     'text_features': self.text_features.cpu(),
                     'img_features': self.img_features.cpu(),
                 }, features_filename)            
+
+        # Test gallery: one image per class. The paper re-split has 12 different
+        # exemplars per test concept (the first one is used as the retrieval target);
+        # splits with repeated presentations of one image have exactly one.
+        self.images_per_class = max(len(self.img) // self.n_cls, 1)
+        if not self.train:
+            self.img_features_all = self.img_features
+            self.img_all = self.img
+            self.img_features = self.img_features[::self.images_per_class]
+            self.img = self.img[::self.images_per_class]
             
     def load_data(self):
         """Load MEG data, labels, text descriptions and image paths"""
@@ -186,6 +201,7 @@ class MEGDataset():
         img_directory = img_directory_training if self.train else img_directory_test
         all_folders = [d for d in os.listdir(img_directory) if os.path.isdir(os.path.join(img_directory, d))]
         all_folders.sort()
+        self.n_cls = len(all_folders)
         
         images = []
         for folder in all_folders:
@@ -211,7 +227,7 @@ class MEGDataset():
                     times = torch.from_numpy(data['times']).detach()
                     ch_names = data['ch_names']
 
-                    n_classes = 1654  # Each class contains 10 images
+                    n_classes = self.n_cls  # one folder per training concept
                     samples_per_class = 12  # 12 samples per class
 
                     for i in range(n_classes):
@@ -230,7 +246,7 @@ class MEGDataset():
                         preprocessed_eeg_data = torch.from_numpy(data['meg_data']).float().detach()
                         times = torch.from_numpy(data['times']).detach()
                         ch_names = data['ch_names']
-                        n_classes = 200
+                        n_classes = self.n_cls
                         samples_per_class = 12
 
                         for i in range(n_classes):
@@ -287,14 +303,17 @@ class MEGDataset():
             text_features = self.vlmodel.encode_text(text_inputs)
         
         text_features = F.normalize(text_features, dim=-1).detach()
-        return text_features
+        return text_features.cpu()
         
     def ImageEncoder(self, images, use_caption=False):
         """Encode images using either CLIP or vision-language model"""
         batch_size = 256
         image_features_list = []
         transform = transforms.ToTensor()
-        
+
+        if not use_caption:
+            return encode_images(self.vlmodel, self.preprocess_train, images, device)
+
         # Select appropriate preprocessing and encoder
         if use_caption:
             encoder = self.clip_encoder
@@ -309,8 +328,8 @@ class MEGDataset():
             image_inputs = torch.stack([preprocess_fn(img) for img in batch_images])
 
             with torch.no_grad():
-                image_features = encoder.encode_image(image_inputs)
-            image_features_list.append(image_features)
+                image_features = encoder.encode_image(image_inputs.to(device))
+            image_features_list.append(image_features.cpu())
             del batch_images
 
         # Concatenate all features
@@ -363,8 +382,8 @@ class MEGDataset():
             img_features = self.img_features[img_index]
             img = self.img[img_index]
         else:
-            img_features = self.img_features[::12][img_index]
-            img = self.img[::12][img_index]        
+            img_features = self.img_features[img_index]
+            img = self.img[img_index]
             
         return self.modal, x, label, text, text_features, img, img_features, index, img_index, 'sub-00'
 
