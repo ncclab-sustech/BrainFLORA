@@ -32,6 +32,18 @@ def default_data_path(modality: str) -> str:
     return str(load_config()[CONFIG_SECTIONS[modality]].data_path)
 
 
+# Training recipe of each modality, as in the original per-modality scripts
+# (retrieval_joint_train_medformer.py, ..._MEG_medformer.py, ..._fMRI_medformer.py):
+#   batch_size  mini-batch size
+#   text_weight weight of the text-feature contrastive loss (the image loss gets 1 - text_weight)
+#   normalize   L2-normalise the neural and image features inside the loss
+# None of the original scripts clipped gradients.
+RECIPES = {
+    "eeg": {"batch_size": 100, "text_weight": 0.01, "normalize": False},
+    "meg": {"batch_size": 300, "text_weight": 0.0, "normalize": True},
+    "fmri": {"batch_size": 150, "text_weight": 0.01, "normalize": False},
+}
+
 DEFAULT_SUBJECTS = {
     "eeg": [f"sub-{i:02d}" for i in range(1, 11)],
     "meg": [f"sub-{i:02d}" for i in range(1, 5)],
@@ -148,6 +160,9 @@ def train_one_epoch(
     device: torch.device,
     gallery: torch.Tensor,
     max_batches: int | None,
+    text_weight: float = 0.0,
+    normalize: bool = False,
+    grad_clip: float = 0.0,
 ) -> tuple[float, float]:
     load_runtime_modules()
     model.train()
@@ -165,11 +180,22 @@ def train_one_epoch(
         img_features = img_features.to(device).float()
         subject_ids = torch.tensor([subject_number(s) for s in sub_ids], dtype=torch.long, device=device)
         optimizer.zero_grad()
-        features = model(data, subject_ids)
+        features = model(data, subject_ids).float()
         logit_scale = model.logit_scale.float()
-        loss = loss_fn(features, img_features, logit_scale)
+        if normalize:
+            loss = loss_fn(
+                nn.functional.normalize(features.flatten(1), dim=-1),
+                nn.functional.normalize(img_features.flatten(1), dim=-1),
+                logit_scale,
+            )
+        else:
+            loss = loss_fn(features, img_features, logit_scale)
+        if text_weight > 0:
+            text_loss = loss_fn(features, text_features.to(device).float(), logit_scale)
+            loss = (1.0 - text_weight) * loss + text_weight * text_loss
         loss.backward()
-        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+        if grad_clip > 0:
+            torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
         optimizer.step()
         total_loss += float(loss.detach().item())
         pred = torch.argmax(logit_scale * features @ gallery.T, dim=1)
@@ -229,7 +255,20 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--encoder-type", default="Medformer")
     parser.add_argument("--lr", type=float, default=3e-4)
     parser.add_argument("--epochs", type=int, default=150)
-    parser.add_argument("--batch-size", type=int, default=100)
+    parser.add_argument("--batch-size", type=int, default=None, help="Default: 100 (EEG), 300 (MEG), 150 (fMRI).")
+    parser.add_argument(
+        "--text-weight",
+        type=float,
+        default=None,
+        help="Weight of the text-feature loss. Default: 0.01 (EEG, fMRI), 0 (MEG).",
+    )
+    parser.add_argument(
+        "--normalize-features",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="L2-normalise features inside the loss. Default: MEG only.",
+    )
+    parser.add_argument("--grad-clip", type=float, default=0.0, help="Gradient-norm clipping (0 = off, as in the paper).")
     parser.add_argument("--save-every", type=int, default=10)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--logger", nargs="?", const=True, default=False, type=str_to_bool)
@@ -243,6 +282,13 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     args = parse_args()
     set_seed(args.seed)
+    recipe = RECIPES[args.modality]
+    if args.batch_size is None:
+        args.batch_size = recipe["batch_size"]
+    if args.text_weight is None:
+        args.text_weight = recipe["text_weight"]
+    if args.normalize_features is None:
+        args.normalize_features = recipe["normalize"]
     data_path = resolve_path(args.data_path or default_data_path(args.modality))
     subjects = args.subjects or DEFAULT_SUBJECTS[args.modality]
     test_subjects = args.test_subjects or [subjects[0]]
@@ -295,6 +341,9 @@ def main() -> None:
             device,
             train_gallery,
             args.max_batches,
+            text_weight=args.text_weight,
+            normalize=args.normalize_features,
+            grad_clip=args.grad_clip,
         )
         test_loss, test_acc = evaluate(
             args.modality,
