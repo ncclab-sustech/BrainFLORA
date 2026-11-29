@@ -8,7 +8,7 @@
   <a href="https://arxiv.org/abs/2507.09747"><img src="https://img.shields.io/badge/Paper-arXiv%3A2507.09747-B31B1B.svg" alt="Paper"></a>
   <a href="https://huggingface.co/datasets/LidongYang/BrainFLORA"><img src="https://img.shields.io/badge/Data%20%26%20Checkpoints-Hugging%20Face-blue" alt="Hugging Face"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License"></a>
-  <a href="https://github.com/ncclab-sustech/BrainFLORA/commits/main"><img src="https://img.shields.io/github/last-commit/ncclab-sustech/BrainFLORA?label=Last%20update" alt="Last update"></a>
+  <a href="https://github.com/ncclab-sustech/BrainFLORA/commits/develop"><img src="https://img.shields.io/github/last-commit/ncclab-sustech/BrainFLORA/develop?label=Last%20update" alt="Last update"></a>
 </p>
 
 <p align="center">
@@ -37,7 +37,7 @@
 
 ## News
 
-- **2026-11-29**: Added a validation split for model selection and [zero-shot splits](#validation-and-zero-shot-splits).
+- **2026-11-29**: Added a validation split for model selection and a [zero-shot split](#validation-and-zero-shot-split).
 - **2026-06-19**: The codebase was reorganized and Hugging Face checkpoint weights were updated.
 - **2025-12-21**: Preprocessed datasets and pretrained checkpoints were released on [Hugging Face](https://huggingface.co/datasets/LidongYang/BrainFLORA).
 - **2025-07-15**: The [arXiv paper](https://arxiv.org/abs/2507.09747) was released.
@@ -185,21 +185,20 @@ python train/train_unified_encoder.py \
 
 Prefix the command with `accelerate launch` and add `--distributed` for multi-GPU training.
 
-### Validation and Zero-Shot Splits
+### Validation and Zero-Shot Split
 
-Training holds out validation concepts and saves the best model as `best_val.pth`. Zero-shot splits additionally remove the test concepts from training:
+Training holds out validation concepts and saves the best model as `best_val.pth`. The zero-shot split additionally removes the test concepts from training:
 
 | Split | Config | fMRI training concepts | fMRI Top-1 / Top-5 (%) |
 | --- | --- | --- | --- |
 | Paper split (default) | `configs/config.yaml` | 675 | 24.4 / 57.4 |
 | Zero-shot fMRI: fMRI test concepts removed | `configs/fmri_unseen.yaml` | 575 | 20.3 / 49.0 |
-| Zero-shot for joint training: test concepts of EEG, MEG and fMRI removed | `configs/clean.yaml` | 416 | 15.6 / 44.6 |
 
 ```bash
 BRAINFLORA_CONFIG=configs/fmri_unseen.yaml python Retrieval/train_retrieval.py --modality fmri
 ```
 
-Single-modality fMRI encoder, 100-way retrieval, mean of 3 seeds. `--no-validation` restores the fixed-epoch protocol of the paper. Checkpoints of the new splits will be released on Hugging Face; more in [docs/REPRODUCTION.md](docs/REPRODUCTION.md).
+Single-modality fMRI encoder, 100-way retrieval, mean of 3 seeds. `--no-validation` restores the fixed-epoch protocol of the paper. Checkpoints of the zero-shot split will be released on Hugging Face; more in [docs/REPRODUCTION.md](docs/REPRODUCTION.md).
 
 ## Citation
 
