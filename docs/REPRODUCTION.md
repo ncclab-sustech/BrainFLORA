@@ -6,6 +6,7 @@ Details behind the [README](../README.md): data layout, data splits, training re
   <a href="#data-layout">Data layout</a> ·
   <a href="#data-splits">Data splits</a> ·
   <a href="#training">Training</a> ·
+  <a href="#low-level-reconstruction">Low-level reconstruction</a> ·
   <a href="#reproduction-results">Results</a> ·
   <a href="#known-issues">Known issues</a>
 </p>
@@ -143,6 +144,32 @@ python train/train_unified_encoder.py \
 ```
 
 Evaluate your own checkpoints on all subjects with `eval/reproduce_retrieval.py --eeg-checkpoint ... --meg-checkpoint ... --fmri-checkpoint ... --unified-checkpoint ... --unified-depth 2`.
+
+## Low-Level Reconstruction
+
+An optional second branch for reconstruction, ported from [EEG_Image_decode](https://github.com/dongyangli-del/EEG_Image_decode): a small encoder (subject-wise linear layer + upsampling CNN) predicts the 4 × 64 × 64 SDXL-VAE latent of the image, and SDXL starts from this latent (image-to-image) instead of from noise. The high-level branch is unchanged.
+
+```bash
+# 1. train the low-level encoder (one subject, 200 epochs, latent MSE; best_val.pth is selected on the validation concepts)
+python train/train_low_level.py --modality eeg --subjects sub-08
+
+# 2. reconstruct with the low-level latent as initialisation (denoising strength 0.5, as in the paper)
+python eval/FLORA_inference_reconst.py --modalities eeg --subjects sub-08 \
+  --low-level-checkpoints eeg=checkpoints/low_level/eeg/<run>/best_val.pth --img2img-strength 0.5
+```
+
+| Option of `train/train_low_level.py` | Loss term | Default |
+| --- | --- | --- |
+| `--latent-loss {mse,l1}` | regression on the VAE latent (`l1` is what EEG_Image_decode used) | `mse` |
+| `--contrastive-weight W` | contrastive loss between predicted and target latents | 0 (off) |
+| `--image-weight W` | L1 loss between the decoded images | 0 (off) |
+| `--perceptual-weight W` | LPIPS perceptual loss between the decoded images (`--perceptual-net alex\|vgg\|squeeze`) | 0 (off) |
+
+- The latent loss alone is the setting of the paper. The image and perceptual losses decode `--decode-samples` latents per batch through the frozen VAE and need much more GPU memory.
+- MEG and fMRI are supported with `--modality meg|fmri`; several subjects can be trained jointly (`--subjects sub-01 sub-02 ...`).
+- `--vae` takes a Hugging Face SDXL model id or a local folder with the VAE; the VAE latents of the images are cached next to the CLIP features.
+- The SDXL generators (`model/custom_pipeline*.py`) run with `diffusers==0.25.0` (see `requirements.txt`) and with current diffusers releases (tested with 0.39), where the built-in IP-Adapter-embedding and image-to-image interfaces are used.
+- Status: the training script (all four loss terms, validation-based selection) and the image-to-image generation have been run end to end on THINGS-EEG2; a full 200-epoch model and reconstruction metrics with the low-level branch are not released yet.
 
 ## Reproduction Results
 
