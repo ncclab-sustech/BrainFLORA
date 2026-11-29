@@ -159,8 +159,19 @@ def excluded_concepts() -> frozenset[str]:
     return _concept_file("split.exclude_concepts_file")
 
 
+def validation_enabled() -> bool:
+    """False when ``BRAINFLORA_NO_VALIDATION=1`` (set by ``--no-validation``).
+
+    Without a validation set the validation concepts stay in the training set and a
+    fixed epoch has to be used, as was done for the paper.
+    """
+    return os.environ.get("BRAINFLORA_NO_VALIDATION", "0").strip().lower() not in {"1", "true", "yes", "on"}
+
+
 def validation_concepts() -> frozenset[str]:
     """Training concepts set aside for model selection (``split.val_concepts_file``)."""
+    if not validation_enabled():
+        return frozenset()
     return _concept_file("split.val_concepts_file") - excluded_concepts()
 
 
@@ -176,8 +187,9 @@ def split_training_dataset(dataset, verbose: bool = True):
     """Split a training dataset into ``(training samples, validation samples)``.
 
     Held-out concepts (``split.exclude_concepts_file``) are dropped, validation
-    concepts (``split.val_concepts_file``) are moved to the validation set. With the
-    paper configuration neither list exists and ``(dataset, None)`` is returned.
+    concepts (``split.val_concepts_file``) are moved to the validation set. If neither
+    list applies (e.g. the paper split with ``--no-validation``) ``(dataset, None)`` is
+    returned.
     Otherwise the parts are ``torch.utils.data.Subset`` objects; labels keep their
     original numbering, so image-feature lookups inside the dataset stay valid.
     """
@@ -209,7 +221,7 @@ def apply_training_split(dataset, verbose: bool = True):
 
 
 @torch.no_grad()
-def validation_top1(forward, val_subset, device, batch_size: int = 512) -> float:
+def validation_top1(forward, val_subset, device, batch_size: int = 128) -> float:
     """Single-trial image retrieval accuracy on the validation concepts.
 
     ``forward(data, subject_names, modality)`` returns the neural embeddings. Every

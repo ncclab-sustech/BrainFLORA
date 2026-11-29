@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import os
 import random
 import re
 import sys
@@ -32,17 +33,18 @@ def default_data_path(modality: str) -> str:
     return str(load_config()[CONFIG_SECTIONS[modality]].data_path)
 
 
-# Training recipe of each modality, as in the original per-modality scripts
-# (retrieval_joint_train_medformer.py, ..._MEG_medformer.py, ..._fMRI_medformer.py):
-#   batch_size         mini-batch size
+# Training recipe of each modality, as used for the released checkpoints:
+#   batch_size         mini-batch size. The step counters stored in the released checkpoints
+#                      (BatchNorm num_batches_tracked) give 1,292 / 264 / 172 steps per epoch for
+#                      EEG / MEG / fMRI, i.e. batch sizes 512 / 300 / 150 on the joint training sets.
 #   text_weight        weight of the text-feature contrastive loss (the image loss gets 1 - text_weight)
 #   normalize_targets  L2-normalise the CLIP image features used as targets. The original EEG and fMRI
-#                      loaders (Retrieval/*datasets*.py) stored normalised image features; the loaders in
-#                      data_preparing/ keep the raw CLIP embeddings (norm ~22) for reconstruction.
-#   normalize          L2-normalise the neural and image features inside the loss (MEG script)
-# None of the original scripts clipped gradients.
+#                      loaders stored normalised image features; the loaders in data_preparing/ keep the
+#                      raw CLIP embeddings (norm ~22) for reconstruction.
+#   normalize          L2-normalise the neural and image features inside the loss (MEG)
+# AdamW, learning rate 3e-4, 150 epochs, no gradient clipping.
 RECIPES = {
-    "eeg": {"batch_size": 100, "text_weight": 0.01, "normalize_targets": True, "normalize": False},
+    "eeg": {"batch_size": 512, "text_weight": 0.01, "normalize_targets": True, "normalize": False},
     "meg": {"batch_size": 300, "text_weight": 0.0, "normalize_targets": False, "normalize": True},
     "fmri": {"batch_size": 150, "text_weight": 0.01, "normalize_targets": True, "normalize": False},
 }
@@ -261,7 +263,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--encoder-type", default="Medformer")
     parser.add_argument("--lr", type=float, default=3e-4)
     parser.add_argument("--epochs", type=int, default=150)
-    parser.add_argument("--batch-size", type=int, default=None, help="Default: 100 (EEG), 300 (MEG), 150 (fMRI).")
+    parser.add_argument("--batch-size", type=int, default=None, help="Default: 512 (EEG), 300 (MEG), 150 (fMRI).")
     parser.add_argument(
         "--text-weight",
         type=float,
@@ -281,6 +283,13 @@ def parse_args() -> argparse.Namespace:
         help="L2-normalise the CLIP image targets. Default: EEG and fMRI.",
     )
     parser.add_argument("--grad-clip", type=float, default=0.0, help="Gradient-norm clipping (0 = off, as in the paper).")
+    parser.add_argument(
+        "--validation",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Hold out the validation concepts of the config and save the best checkpoint as best_val.pth. "
+        "--no-validation trains on all concepts for a fixed number of epochs (the protocol of the paper).",
+    )
     parser.add_argument("--save-every", type=int, default=10)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--logger", nargs="?", const=True, default=False, type=str_to_bool)
@@ -293,6 +302,8 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args()
+    if not args.validation:
+        os.environ["BRAINFLORA_NO_VALIDATION"] = "1"
     set_seed(args.seed)
     recipe = RECIPES[args.modality]
     if args.batch_size is None:
@@ -313,7 +324,7 @@ def main() -> None:
     from data_preparing.common import config_path, split_name, split_training_dataset, validation_top1
 
     # Remove the held-out concepts of the active split and set the validation concepts
-    # aside for model selection (both are no-ops for the paper split).
+    # aside for model selection.
     train_samples, val_samples = split_training_dataset(train_dataset)
     train_loader = DataLoader(train_samples, batch_size=args.batch_size, shuffle=True, num_workers=0, drop_last=True)
     test_loader = DataLoader(test_dataset, batch_size=1, shuffle=True, num_workers=0, drop_last=True)
@@ -397,6 +408,10 @@ def main() -> None:
         (output_dir / "metrics.json").write_text(json.dumps(results, indent=2) + "\n")
 
     print(f"Wrote {output_dir / 'metrics.json'}")
+    if val_samples is not None:
+        print(f"Selected checkpoint (validation, epoch {best_val_epoch}): {checkpoint_dir / 'best_val.pth'}")
+    else:
+        print(f"No validation set: evaluate the fixed-epoch checkpoint {checkpoint_dir / f'{args.epochs}.pth'}")
 
 
 if __name__ == "__main__":

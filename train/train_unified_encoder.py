@@ -136,6 +136,13 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--epochs", type=int, default=150)
     parser.add_argument("--batch_size", type=int, default=250)
     parser.add_argument("--depth", type=int, default=4)
+    parser.add_argument(
+        "--validation",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Hold out the validation concepts of the config and save the best checkpoint as best_val.pth. "
+        "--no-validation trains on all concepts for a fixed number of epochs (the protocol of the paper).",
+    )
     parser.add_argument("--save_every", type=int, default=10)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--logger", nargs="?", const=True, default=False, type=str_to_bool)
@@ -226,7 +233,7 @@ def load_training_datasets(args: argparse.Namespace, use_caption: bool) -> tuple
         img_features["fmri"] = datasets["fmri"].img_features
 
     # Remove the held-out concepts of the active split and set the validation concepts
-    # aside for model selection (both are no-ops for the paper split).
+    # aside for model selection.
     from data_preparing.common import split_training_dataset
 
     validation: dict[str, Any] = {}
@@ -737,6 +744,8 @@ def train(args: argparse.Namespace) -> list[dict[str, float]]:
 def main(argv: list[str] | None = None) -> list[dict[str, float]]:
     parser = build_arg_parser()
     args = parser.parse_args(argv)
+    if not args.validation:
+        os.environ["BRAINFLORA_NO_VALIDATION"] = "1"
     return train(args)
 
 

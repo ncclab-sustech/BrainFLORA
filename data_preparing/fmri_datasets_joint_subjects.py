@@ -129,13 +129,16 @@ class fMRIDataset(Dataset):
         self.subject_data_lens = [data.shape[0] for data in self.data]
         self.cumulative_data_lens = [0] + list(itertools.accumulate(self.subject_data_lens))
         
-        # Determine feature filename based on settings
+        # Feature cache. The training files carry the suffix "_sorted": the images of a concept are
+        # listed in file-name order, which is the order of the trials in train_responses.pkl. The
+        # files released before (fMRI_*_features_train.pt) listed them in directory order and do not
+        # match the trials; they are not read any more.
         if self.use_caption:
             model_type = 'ViT-L-14'
-            features_filename = feature_cache_path(f'fMRI_{model_type}_features_multimodal_train.pt') if self.train else feature_cache_path(f'fMRI_{model_type}_features_multimodal_test.pt')
+            features_filename = feature_cache_path(f'fMRI_{model_type}_features_multimodal_train_sorted.pt') if self.train else feature_cache_path(f'fMRI_{model_type}_features_multimodal_test.pt')
         else:
             model_type = 'ViT-H-14'     
-            features_filename = feature_cache_path(f'fMRI_{model_type}_features_train.pt') if self.train else feature_cache_path(f'fMRI_{model_type}_features_test.pt')
+            features_filename = feature_cache_path(f'fMRI_{model_type}_features_train_sorted.pt') if self.train else feature_cache_path(f'fMRI_{model_type}_features_test.pt')
 
         # Load or compute features
         if os.path.exists(features_filename):
