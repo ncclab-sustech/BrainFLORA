@@ -1,0 +1,15 @@
+# =============================================================================
+# BrainFLORA - control for configs/fmri_unseen.yaml (single-modality fMRI)
+# =============================================================================
+# Use with:  BRAINFLORA_CONFIG=configs/fmri_control.yaml python Retrieval/train_retrieval.py --modality fmri
+#
+# 100 random training concepts that are not test concepts are removed
+# (splits/fmri_control_concepts.txt), so the training set has the same size as in
+# configs/fmri_unseen.yaml (620 concepts) while the 100 test concepts are still trained on.
+# The difference between this configuration and fmri_unseen is the cost of testing on
+# unseen concepts; the difference to configs/config.yaml is the cost of 100 fewer concepts.
+base: config.yaml
+
+split:
+  name: fmri_control
+  exclude_concepts_file: ./splits/fmri_control_concepts.txt
