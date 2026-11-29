@@ -30,8 +30,11 @@
 
 BrainFLORA is a reproducible multimodal neural embedding framework for EEG, MEG, and fMRI visual retrieval, image reconstruction, and image captioning. The repository provides unified command-line entry points for training, inference, and evaluation with the released checkpoints.
 
+> **Latest updates are on the [`develop`](https://github.com/ncclab-sustech/BrainFLORA/tree/develop) branch**: a validation split for model selection and a zero-shot fMRI split. We keep improving this repository and the [Hugging Face release](https://huggingface.co/datasets/LidongYang/BrainFLORA).
+
 ## News
 
+- **2026-11-29**: A validation split for model selection and a zero-shot split were added on the [`develop`](https://github.com/ncclab-sustech/BrainFLORA/tree/develop) branch.
 - **2026-06-19**: The codebase was reorganized and Hugging Face checkpoint weights were updated.
 - **2025-12-21**: Preprocessed datasets and pretrained checkpoints were released on [Hugging Face](https://huggingface.co/datasets/LidongYang/BrainFLORA).
 - **2025-07-15**: The [arXiv paper](https://arxiv.org/abs/2507.09747) was released.
