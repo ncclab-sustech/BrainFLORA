@@ -189,17 +189,17 @@ Prefix the command with `accelerate launch` and add `--distributed` for multi-GP
 
 Training holds out validation concepts and saves the best model as `best_val.pth`. Zero-shot splits additionally remove the test concepts from training:
 
-| Split | Config | Removed from training | fMRI Top-1 / Top-5 (%) |
+| Split | Config | fMRI training concepts | fMRI Top-1 / Top-5 (%) |
 | --- | --- | --- | --- |
-| Paper split (default) | `configs/config.yaml` | validation concepts | 24.4 / 57.4 |
-| Zero-shot fMRI | `configs/fmri_unseen.yaml` | + fMRI test concepts | 20.3 / 49.0 |
-| Zero-shot, all modalities | `configs/clean.yaml` | + test concepts of EEG, MEG and fMRI | 15.6 / 44.6 |
+| Paper split (default) | `configs/config.yaml` | 675 | 24.4 / 57.4 |
+| Zero-shot fMRI: fMRI test concepts removed | `configs/fmri_unseen.yaml` | 575 | 20.3 / 49.0 |
+| Zero-shot for joint training: test concepts of EEG, MEG and fMRI removed | `configs/clean.yaml` | 416 | 15.6 / 44.6 |
 
 ```bash
 BRAINFLORA_CONFIG=configs/fmri_unseen.yaml python Retrieval/train_retrieval.py --modality fmri
 ```
 
-100-way fMRI retrieval, mean of 3 seeds. `--no-validation` restores the fixed-epoch protocol of the paper. Checkpoints of the new splits will be released on Hugging Face; more in [docs/REPRODUCTION.md](docs/REPRODUCTION.md).
+Single-modality fMRI encoder, 100-way retrieval, mean of 3 seeds. `--no-validation` restores the fixed-epoch protocol of the paper. Checkpoints of the new splits will be released on Hugging Face; more in [docs/REPRODUCTION.md](docs/REPRODUCTION.md).
 
 ## Citation
 
