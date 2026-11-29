@@ -10,9 +10,8 @@
 #       THINGS-fMRI  100 test images   (12 repetitions each)
 #   * A concept that is a test concept of any dataset is removed from all three
 #     training sets (splits/clean_exclude_concepts.txt, 372 concepts).
-#   * 149 further concepts (splits/clean_val_concepts.txt) are a validation set for
-#     model selection; they are not trained on. Checkpoints are chosen on them
-#     (best_val.pth), never on the test sets.
+#   * As in every configuration, the 149 concepts of splits/val_concepts.txt are a
+#     validation set for model selection (best_val.pth); they are not trained on.
 #   * CLIP targets are computed with the deterministic OpenCLIP transform, with the
 #     images of every concept in file-name order.
 #
@@ -22,7 +21,6 @@ base: config.yaml
 split:
   name: clean
   exclude_concepts_file: ./splits/clean_exclude_concepts.txt
-  val_concepts_file: ./splits/clean_val_concepts.txt
 
 features:
   cache_dir: ./data/features/clean

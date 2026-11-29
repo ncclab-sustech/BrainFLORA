@@ -1,12 +1,11 @@
 # =============================================================================
-# BrainFLORA - paper split with corrected trial/image pairing (control experiment)
+# BrainFLORA - paper split with corrected MEG trial/folder pairing (control experiment)
 # =============================================================================
-# Same train/test concepts and the same CLIP feature values as configs/config.yaml,
-# but every training trial is paired with the feature of the image that was shown:
-#   * fMRI: the 12 images of a concept are in file-name order, like the trials.
-#   * MEG : the training folders are numbered in THINGS concept order, like the trials.
-# Used to measure how much the two pairing issues of the paper data (see the README)
-# change the retrieval results.
+# Same train/test concepts and the same CLIP feature values as configs/config.yaml, but
+# the MEG training folders are numbered in THINGS concept order, like the trials. In the
+# paper data the folders are numbered alphabetically, so the trials of 17 training
+# concepts are paired with the images of a neighbouring concept (see the README).
+# Used to measure how much this changes the MEG retrieval results.
 base: config.yaml
 
 split:

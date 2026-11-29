@@ -32,10 +32,17 @@ wandb:
 #   fMRI - original THINGS-fMRI split (720 training concepts, 100 test images whose
 #          concepts are also training concepts).
 # See configs/clean.yaml for the concept-disjoint split.
+#
+# Model selection: the 149 concepts in splits/val_concepts.txt are in no test set of the
+# three datasets. They are taken out of every training set and used as a validation set;
+# training saves the checkpoint with the best validation accuracy as best_val.pth, and
+# that checkpoint is the one to evaluate on the test set. The paper trained on all
+# concepts for a fixed number of epochs instead; pass --no-validation to the training
+# scripts to do the same.
 split:
   name: paper
-  exclude_concepts_file: ""  # concepts removed from every training set (none here)
-  val_concepts_file: ""      # training concepts set aside for model selection (none here)
+  exclude_concepts_file: ""                      # concepts removed from every training set (none here)
+  val_concepts_file: ./splits/val_concepts.txt   # training concepts set aside for model selection
 
 # CLIP target features (OpenCLIP ViT-H-14 for retrieval and reconstruction)
 features:
