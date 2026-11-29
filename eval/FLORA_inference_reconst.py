@@ -151,6 +151,7 @@ def reconstruct_subject(
     model: UnifiedEncoder,
     prior_pipe: Pipe,
     generator: Optional[Generator4Embeds],
+    low_level_model,
     modality: str,
     subject: str,
     data_paths: dict[str, Path],
@@ -186,6 +187,7 @@ def reconstruct_subject(
             device=device,
         )
         neural_features = model(data, subject_ids, modal=modality)
+        low_level_latents = low_level_model(data, [subject] * data.shape[0]) if low_level_model is not None else None
         for row in range(neural_features.shape[0]):
             if max_images is not None and count >= max_images:
                 break
@@ -206,7 +208,12 @@ def reconstruct_subject(
             if generator is None:
                 torch.save(high_level.detach().cpu(), path)
             else:
-                image = generator.generate(high_level, generator=torch_generator)
+                if low_level_latents is None:
+                    image = generator.generate(high_level, generator=torch_generator)
+                else:
+                    image = generator.generate(
+                        high_level, generator=torch_generator, low_level_latent=low_level_latents[row].unsqueeze(0)
+                    )
                 image.save(path)
             generated += 1
             if print_every > 0 and (count == 1 or count % print_every == 0):
@@ -238,6 +245,15 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--sdxl-model", default="stabilityai/sdxl-turbo")
     parser.add_argument("--ip-adapter-model", default="h94/IP-Adapter")
     parser.add_argument("--local-files-only", action="store_true")
+    parser.add_argument(
+        "--low-level-checkpoints",
+        nargs="+",
+        default=[],
+        metavar="MODALITY=PATH",
+        help="Optional low-level encoders from train/train_low_level.py, e.g. eeg=checkpoints/low_level/eeg/run/best_val.pth. "
+        "Their VAE latents initialise SDXL (image-to-image); modalities without one start from noise.",
+    )
+    parser.add_argument("--img2img-strength", type=float, default=0.5, help="Denoising strength with a low-level latent.")
     parser.add_argument("--skip-existing", action="store_true", help="Resume safely by skipping existing output files.")
     parser.add_argument("--print-every", type=int, default=25, help="Print every N generated outputs; use 1 for verbose.")
     parser.add_argument(
@@ -283,17 +299,27 @@ def main() -> None:
     }
     model = build_unified_model(device, single_checkpoints, resolve_path(args.encoder_checkpoint), args.depth)
     prior_pipe = build_prior_pipe(device, resolve_path(args.prior_checkpoint))
-    generator = (
-        None
-        if args.skip_image_generator
-        else Generator4Embeds(
-            num_inference_steps=args.image_steps,
-            device=device,
-            sdxl_model=args.sdxl_model,
-            ip_adapter_model=args.ip_adapter_model,
-            local_files_only=args.local_files_only,
-        )
+    low_level_models = {}
+    for item in args.low_level_checkpoints:
+        from model.low_level import load_low_level_encoder
+
+        modality, _, path = item.partition("=")
+        low_level_models[modality] = load_low_level_encoder(resolve_path(path), device)
+    generator_kwargs = dict(
+        num_inference_steps=args.image_steps,
+        device=device,
+        sdxl_model=args.sdxl_model,
+        ip_adapter_model=args.ip_adapter_model,
+        local_files_only=args.local_files_only,
     )
+    if args.skip_image_generator:
+        generator = None
+    elif low_level_models:
+        from model.custom_pipeline_low_level import Generator4Embeds as LowLevelGenerator4Embeds
+
+        generator = LowLevelGenerator4Embeds(img2img_strength=args.img2img_strength, **generator_kwargs)
+    else:
+        generator = Generator4Embeds(**generator_kwargs)
     output_dir = resolve_path(args.output_dir)
     summary = []
 
@@ -307,6 +333,7 @@ def main() -> None:
                     model=model,
                     prior_pipe=prior_pipe,
                     generator=generator,
+                    low_level_model=low_level_models.get(modality),
                     modality=modality,
                     subject=subject,
                     data_paths=data_paths,

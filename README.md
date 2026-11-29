@@ -100,6 +100,8 @@ python eval/FLORA_inference_reconst.py \
   --summary-json outputs/reconstruction_png_full/reconstruction_png_full_summary.json
 ```
 
+Optional low-level branch: train a VAE-latent encoder with `python train/train_low_level.py --modality eeg` and add `--low-level-checkpoints eeg=<run>/best_val.pth` to start SDXL from the predicted latent ([details](docs/REPRODUCTION.md#low-level-reconstruction)).
+
 Evaluate the reconstruction metrics:
 
 ```bash

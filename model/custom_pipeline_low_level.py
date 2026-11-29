@@ -1,5 +1,13 @@
+import inspect
+from typing import Any, Callable, Dict, List, Optional, Tuple, Union
+
+import torch
+
+# Newer diffusers releases no longer re-export the typing names through this star import.
 from diffusers.pipelines.stable_diffusion_xl.pipeline_stable_diffusion_xl import *
 import PIL
+
+from .custom_pipeline import _local_hf_snapshot
 
 class StableDiffusionXL_lowlevel(StableDiffusionXLPipeline):
     def __init__(self, *args, **kwargs):
@@ -15,19 +23,20 @@ class StableDiffusionXL_lowlevel(StableDiffusionXLPipeline):
         dtype,
         device,
         generator,
+        timestep=None,
     ):
 
         image = image.to(device=device, dtype=dtype)
-        
         latents = self.vae.encode(image).latent_dist.sample(generator=generator)
-        print("latents", latents.shape)
         latents = latents * self.vae.config.scaling_factor
+        return self.add_img2img_noise(latents, generator, timestep)
 
-        noise = torch.randn(latents.shape, generator=generator, device=device, dtype=dtype)
-        print("noise", noise.shape)
-        latents = latents + noise
-
-        return latents    
+    def add_img2img_noise(self, latents, generator, timestep):
+        # Noise level of the first denoising step that is kept (image-to-image).
+        noise = torch.randn(latents.shape, generator=generator, device=latents.device, dtype=latents.dtype)
+        if timestep is None:
+            return latents + noise
+        return self.scheduler.add_noise(latents, noise, timestep)
     
     def prepare_latents_latent2img(
         self,
@@ -39,20 +48,15 @@ class StableDiffusionXL_lowlevel(StableDiffusionXLPipeline):
         dtype,
         device,
         generator,
-    ):        
-        
-        print("latents", latents.shape)
+        timestep=None,
+    ):
+        # ``latents`` are unscaled VAE latents, as predicted by model.low_level.LowLevelEncoder
         latents = latents.to(device, dtype=dtype) * self.vae.config.scaling_factor
-
-
-        noise = torch.randn(latents.shape, generator=generator, device=device, dtype=dtype)
-        print("noise", noise.shape)
-        latents = latents + noise
-
-        return latents  
+        return self.add_img2img_noise(latents, generator, timestep)
     
 StableDiffusionXLPipeline.prepare_latents_img2img = StableDiffusionXL_lowlevel.prepare_latents_img2img
 StableDiffusionXLPipeline.prepare_latents_latent2img = StableDiffusionXL_lowlevel.prepare_latents_latent2img
+StableDiffusionXLPipeline.add_img2img_noise = StableDiffusionXL_lowlevel.add_img2img_noise
 
 @torch.no_grad()
 @replace_example_docstring(EXAMPLE_DOC_STRING)
@@ -330,11 +334,13 @@ def generate_ip_adapter_embeds(
     timesteps, num_inference_steps = retrieve_timesteps(self.scheduler, num_inference_steps, device, timesteps)
     
     # New: Calculate initial steps based on img2img_strength
-    if low_level_image is not None:
+    if low_level_image is not None or low_level_latent is not None:
         # Calculate the number of timesteps to skip based on img2img_strength
-        init_timestep = min(int(num_inference_steps * img2img_strength), num_inference_steps)
+        init_timestep = max(min(int(num_inference_steps * img2img_strength), num_inference_steps), 1)
         t_start = max(num_inference_steps - init_timestep, 0)
-        timesteps = timesteps[t_start:]
+        timesteps = timesteps[t_start * self.scheduler.order:]
+        if hasattr(self.scheduler, "set_begin_index"):
+            self.scheduler.set_begin_index(t_start * self.scheduler.order)
     else:
         t_start = 0  # If no low_level_image, start from the beginning
         
@@ -362,6 +368,7 @@ def generate_ip_adapter_embeds(
             prompt_embeds.dtype,
             device,
             generator,
+            timesteps[:1],
         )
     elif low_level_latent is not None:        
         latents = self.prepare_latents_latent2img(
@@ -373,8 +380,8 @@ def generate_ip_adapter_embeds(
             prompt_embeds.dtype,
             device,
             generator,
-        )        
-        
+            timesteps[:1],
+        )
     else:
         # If no low_level_image, randomly initialize latents
         latents = self.prepare_latents(
@@ -568,54 +575,86 @@ def encode_image(image, image_encoder, feature_extractor, num_images_per_prompt=
     return image_embeds
 
 class Generator4Embeds:
+    """SDXL(-Turbo) + IP-Adapter generator that can start from a low-level latent.
 
-    def __init__(self, num_inference_steps=1, device='cuda', img2img_strength=1, low_level_image=None, low_level_latent = None) -> None:
-        # import os
-    
-        # proxy = 'http://10.16.118.59:13390'
-        # os.environ['http_proxy'] = proxy
-        # os.environ['https_proxy'] = proxy
+    Without ``low_level_latent`` it behaves like ``model.custom_pipeline.Generator4Embeds``.
+    With it, generation is image-to-image from the predicted VAE latent with denoising
+    strength ``img2img_strength`` (0.5 in the paper).
+    """
 
+    def __init__(
+        self,
+        num_inference_steps=4,
+        device='cuda',
+        img2img_strength=0.5,
+        sdxl_model="stabilityai/sdxl-turbo",
+        ip_adapter_model="h94/IP-Adapter",
+        local_files_only=False,
+    ) -> None:
         self.num_inference_steps = num_inference_steps
-        self.dtype = torch.bfloat16
+        self.dtype = torch.float16
         self.device = device
         self.img2img_strength = img2img_strength
-        self.low_level_image = low_level_image
-        self.low_level_latent = low_level_latent
-        # path = '/home/weichen/.cache/huggingface/hub/models--stabilityai--sdxl-turbo/snapshots/f4b0486b498f84668e828044de1d0c8ba486e05b'
-        # path = "/home/ldy/Workspace/sdxl-turbo/f4b0486b498f84668e828044de1d0c8ba486e05b"
-        pipe = DiffusionPipeline.from_pretrained("stabilityai/sdxl-turbo", torch_dtype=torch.bfloat16, variant="fp16")
-        # pipe = DiffusionPipeline.from_pretrained(path, torch_dtype=torch.bfloat16, variant="fp16")
+        if local_files_only:
+            sdxl_model = _local_hf_snapshot(sdxl_model)
+            ip_adapter_model = _local_hf_snapshot(ip_adapter_model)
+        pipe = DiffusionPipeline.from_pretrained(
+            sdxl_model,
+            torch_dtype=torch.float16,
+            variant="fp16",
+            local_files_only=local_files_only,
+        )
         pipe.to(device)
         pipe.generate_ip_adapter_embeds = generate_ip_adapter_embeds.__get__(pipe)
-        # load ip adapter
+        self.native_ip_adapter = "ip_adapter_image_embeds" in inspect.signature(pipe.__call__).parameters
         pipe.load_ip_adapter(
-            "h94/IP-Adapter", subfolder="sdxl_models", 
-            weight_name="ip-adapter_sdxl_vit-h.bin", 
-            torch_dtype=torch.bfloat16)
-        # set ip_adapter scale (defauld is 1)
+            ip_adapter_model, subfolder="sdxl_models",
+            weight_name="ip-adapter_sdxl_vit-h.safetensors",
+            # the image encoder is only needed to embed images; BrainFLORA passes embeddings directly
+            image_encoder_folder=None if self.native_ip_adapter else "models/image_encoder",
+            torch_dtype=torch.float16,
+            local_files_only=local_files_only)
         pipe.set_ip_adapter_scale(1)
         self.pipe = pipe
+        # diffusers >= 0.26: pre-computed IP-Adapter embeddings and latent inputs are supported by the
+        # standard text-to-image / image-to-image pipelines, so the patched call below is not needed.
+        self.img2img = None
+        if self.native_ip_adapter:
+            from diffusers import StableDiffusionXLImg2ImgPipeline
 
-    def generate(self, image_embeds, text_prompt='', generator=None):
+            self.img2img = StableDiffusionXLImg2ImgPipeline.from_pipe(pipe)
+
+    def generate(self, image_embeds, text_prompt='', generator=None, low_level_latent=None, low_level_image=None):
         image_embeds = image_embeds.to(device=self.device, dtype=self.dtype)
-        pipe = self.pipe
-
-        # generate image with image prompt - ip_adapter_embeds
-        image = pipe.generate_ip_adapter_embeds(
-            prompt=text_prompt, 
-            ip_adapter_embeds=image_embeds, 
+        if self.native_ip_adapter:
+            common = dict(
+                prompt=text_prompt,
+                ip_adapter_image_embeds=[image_embeds.reshape(image_embeds.shape[0], 1, -1)],
+                guidance_scale=0.0,
+                generator=generator,
+            )
+            if low_level_latent is None and low_level_image is None:
+                return self.pipe(num_inference_steps=self.num_inference_steps, **common).images[0]
+            if low_level_latent is not None:
+                # unscaled VAE latents (model.low_level.LowLevelEncoder) -> latents as the pipeline expects them
+                init = low_level_latent.to(device=self.device, dtype=self.dtype) * self.pipe.vae.config.scaling_factor
+            else:
+                init = low_level_image
+            # image-to-image runs int(steps * strength) denoising steps; keep at least one
+            steps = max(self.num_inference_steps, int(1 / max(self.img2img_strength, 1e-3) + 0.999))
+            return self.img2img(image=init, strength=self.img2img_strength, num_inference_steps=steps, **common).images[0]
+        image = self.pipe.generate_ip_adapter_embeds(
+            prompt=text_prompt,
+            ip_adapter_embeds=image_embeds,
             num_inference_steps=self.num_inference_steps,
             guidance_scale=0.0,
             generator=generator,
-            img2img_strength=self.img2img_strength, 
-            low_level_image=self.low_level_image,
-            low_level_latent=self.low_level_latent,
+            img2img_strength=self.img2img_strength,
+            low_level_image=low_level_image,
+            low_level_latent=low_level_latent,
         ).images[0]
-
         return image
-        
-        
+
 
 if __name__ == "__main__":
     import os

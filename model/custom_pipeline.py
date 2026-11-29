@@ -1,6 +1,11 @@
 import os
+import inspect
+from typing import Any, Callable, Dict, List, Optional, Tuple, Union
+
+import torch
 from pathlib import Path
 
+# Newer diffusers releases no longer re-export the typing names through this star import.
 from diffusers.pipelines.stable_diffusion_xl.pipeline_stable_diffusion_xl import *
 
 
@@ -510,20 +515,31 @@ class Generator4Embeds:
         # pipe = DiffusionPipeline.from_pretrained(path, torch_dtype=torch.float16, variant="fp16")
         pipe.to(device)
         pipe.generate_ip_adapter_embeds = generate_ip_adapter_embeds.__get__(pipe)
+        self.native_ip_adapter = "ip_adapter_image_embeds" in inspect.signature(pipe.__call__).parameters
         # load ip adapter
         pipe.load_ip_adapter(
             ip_adapter_model, subfolder="sdxl_models",
             weight_name="ip-adapter_sdxl_vit-h.safetensors",
-            image_encoder_folder="models/image_encoder",
+            # the image encoder is only needed to embed images; BrainFLORA passes embeddings directly
+            image_encoder_folder=None if self.native_ip_adapter else "models/image_encoder",
             torch_dtype=torch.float16,
             local_files_only=local_files_only)
         # set ip_adapter scale (defauld is 1)
         pipe.set_ip_adapter_scale(1)
         self.pipe = pipe
+        # diffusers >= 0.26 takes pre-computed IP-Adapter embeddings itself
 
     def generate(self, image_embeds, text_prompt='', generator=None):
         image_embeds = image_embeds.to(device=self.device, dtype=self.dtype)
         pipe = self.pipe
+        if self.native_ip_adapter:
+            return pipe(
+                prompt=text_prompt,
+                ip_adapter_image_embeds=[image_embeds.reshape(image_embeds.shape[0], 1, -1)],
+                num_inference_steps=self.num_inference_steps,
+                guidance_scale=0.0,
+                generator=generator,
+            ).images[0]
 
         # generate image with image prompt - ip_adapter_embeds
         image = pipe.generate_ip_adapter_embeds(
