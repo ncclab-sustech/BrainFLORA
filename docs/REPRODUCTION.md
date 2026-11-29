@@ -174,9 +174,8 @@ THINGS-fMRI, 100-way retrieval over the 100 test images, 3 subjects (300 test sa
 | Paper split, `--no-validation` (protocol of the paper) | 720 | – | 19.9 ± 3.1 / 53.3 ± 3.2 | 7 |
 | Paper split | 675 | **24.4 ± 2.1 / 57.4 ± 5.1** | 21.2 ± 3.6 / 52.6 ± 4.6 | 3 |
 | `fmri_unseen`: test concepts removed | 575 | **20.3 ± 2.8 / 49.0 ± 1.5** | 15.4 ± 1.0 / 48.4 ± 3.4 | 3 |
-| `clean`: test concepts of all three datasets removed | 416 | **15.6 ± 5.6 / 44.6 ± 3.7** | 11.8 ± 2.2 / 40.2 ± 7.5 | 3 |
 
-- **The released checkpoint is reproduced when the model is selected on the validation set** (24.4 vs. 24.67 Top-1), although 45 validation concepts are held out of training. The last epoch is 3-5 points worse in every split: the validation accuracy peaks between epochs 10 and 30 and decreases afterwards.
+- **The released checkpoint is reproduced when the model is selected on the validation set** (24.4 vs. 24.67 Top-1), although 45 validation concepts are held out of training. The last epoch is 3-5 points worse in both splits: the validation accuracy peaks between epochs 10 and 30 and decreases afterwards.
 - **Testing on unseen concepts costs about 4 points Top-1 and 8 points Top-5** (paper split vs. `fmri_unseen`, a relative drop of 17% and 15%). The paper split measures retrieval of unseen *images* of trained concepts; `fmri_unseen` measures retrieval of unseen *concepts*.
 - **Report the mean over seeds.** With 300 test samples, one run has a sampling error of 2-3 points, and two runs with the same seed do not give exactly the same model. All runs reach the same single-trial accuracy (6.3-7.3% Top-1 without averaging the repetitions); the differences appear only after averaging.
 
