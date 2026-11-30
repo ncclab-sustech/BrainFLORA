@@ -580,6 +580,11 @@ class Generator4Embeds:
     Without ``low_level_latent`` it behaves like ``model.custom_pipeline.Generator4Embeds``.
     With it, generation is image-to-image from the predicted VAE latent with denoising
     strength ``img2img_strength`` (0.5 in the paper).
+
+    ``low_level_alpha`` is the share of the low-level latent in the start latent:
+    ``alpha * low-level latent + (1 - alpha) * latent of the high-level-only generation``.
+    With 1.0 (default) the start latent is the low-level latent alone; smaller values keep
+    more of the content of the high-level image and cost one extra generation.
     """
 
     def __init__(
@@ -587,6 +592,7 @@ class Generator4Embeds:
         num_inference_steps=4,
         device='cuda',
         img2img_strength=0.5,
+        low_level_alpha=1.0,
         sdxl_model="stabilityai/sdxl-turbo",
         ip_adapter_model="h94/IP-Adapter",
         local_files_only=False,
@@ -595,6 +601,7 @@ class Generator4Embeds:
         self.dtype = torch.float16
         self.device = device
         self.img2img_strength = img2img_strength
+        self.low_level_alpha = low_level_alpha
         if local_files_only:
             sdxl_model = _local_hf_snapshot(sdxl_model)
             ip_adapter_model = _local_hf_snapshot(ip_adapter_model)
@@ -624,8 +631,35 @@ class Generator4Embeds:
 
             self.img2img = StableDiffusionXLImg2ImgPipeline.from_pipe(pipe)
 
+    def _high_level_latent(self, image_embeds, text_prompt, generator):
+        """Unscaled VAE latent of the image generated from the embedding alone."""
+        if self.native_ip_adapter:
+            latents = self.pipe(
+                prompt=text_prompt,
+                ip_adapter_image_embeds=[image_embeds.reshape(image_embeds.shape[0], 1, -1)],
+                guidance_scale=0.0,
+                generator=generator,
+                num_inference_steps=self.num_inference_steps,
+                output_type="latent",
+            ).images
+        else:
+            latents = self.pipe.generate_ip_adapter_embeds(
+                prompt=text_prompt,
+                ip_adapter_embeds=image_embeds,
+                num_inference_steps=self.num_inference_steps,
+                guidance_scale=0.0,
+                generator=generator,
+                output_type="latent",
+            ).images
+        return latents.float() / self.pipe.vae.config.scaling_factor
+
     def generate(self, image_embeds, text_prompt='', generator=None, low_level_latent=None, low_level_image=None):
         image_embeds = image_embeds.to(device=self.device, dtype=self.dtype)
+        if low_level_latent is not None and self.low_level_alpha < 1.0:
+            # Mix the predicted low-level latent with the latent of the high-level-only image, so that
+            # the low-level branch adds layout and colour without replacing the content of the image.
+            high = self._high_level_latent(image_embeds, text_prompt, generator)
+            low_level_latent = self.low_level_alpha * low_level_latent.to(high) + (1 - self.low_level_alpha) * high
         if self.native_ip_adapter:
             common = dict(
                 prompt=text_prompt,
