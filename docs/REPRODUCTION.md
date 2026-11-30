@@ -66,6 +66,17 @@ fMRI encoder retrained with this code, mean ± standard deviation over seeds:
 | Paper | 675 | **24.4 ± 2.1 / 57.4 ± 5.1** | 21.2 ± 3.6 / 52.6 ± 4.6 | 3 |
 | `fmri_unseen` | 575 | **20.3 ± 2.8 / 49.0 ± 1.5** | 15.4 ± 1.0 / 48.4 ± 3.4 | 3 |
 
+fMRI retrieval of the single-modality and the multimodal model, `best_val.pth`, 3 seeds each:
+
+| Split | BrainFLORA-uni | BrainFLORA-multi |
+| --- | --- | --- |
+| Paper | 24.4 ± 2.1 / 57.4 ± 5.1 | 27.2 ± 5.7 / 59.7 ± 6.7 |
+| `fmri_unseen` | 20.3 ± 2.8 / 49.0 ± 1.5 | 21.2 ± 5.0 / 51.4 ± 4.2 |
+
+- **Multi**: universal projection trained for 60 epochs on the frozen encoders (EEG and MEG: one validation-split encoder each; fMRI: the encoder of the same seed). In `fmri_unseen` the fMRI test concepts are removed from the training data of all three modalities.
+- **Difference**: the paired Top-1 differences (multi − uni) are −1.0 / +3.0 / +6.3 (paper) and −1.0 / 0.0 / +3.7 (`fmri_unseen`), i.e. within the run-to-run variation.
+- **Speed**: these runs computed the outputs of the frozen encoders once (evaluation mode). With the same encoders, `train/train_unified_encoder.py` gave 22.3 / 54.0 for seed 42 of the paper split (here: 21.0 / 52.0).
+
 ## Reconstruction Training
 
 Reconstruction has its own objective and script; a retrieval checkpoint cannot drive the image generator.

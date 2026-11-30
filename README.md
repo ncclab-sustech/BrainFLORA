@@ -196,16 +196,16 @@ The script prints the `eval/FLORA_inference_reconst.py` command for the trained 
 
 Training holds out validation concepts and saves the best model as `best_val.pth`. The zero-shot split additionally removes the test concepts from training:
 
-| Split | Config | fMRI training concepts | fMRI Top-1 / Top-5 (%) |
-| --- | --- | --- | --- |
-| Paper split (default) | `configs/config.yaml` | 675 | 24.4 / 57.4 |
-| Zero-shot fMRI: fMRI test concepts removed | `configs/fmri_unseen.yaml` | 575 | 20.3 / 49.0 |
+| Split | Config | fMRI training concepts | BrainFLORA-uni | BrainFLORA-multi |
+| --- | --- | --- | --- | --- |
+| Paper split (default) | `configs/config.yaml` | 675 | 24.4 / 57.4 | 27.2 / 59.7 |
+| Zero-shot fMRI: fMRI test concepts removed | `configs/fmri_unseen.yaml` | 575 | 20.3 / 49.0 | 21.2 / 51.4 |
 
 ```bash
 BRAINFLORA_CONFIG=configs/fmri_unseen.yaml python Retrieval/train_retrieval.py --modality fmri
 ```
 
-Single-modality fMRI encoder, 100-way retrieval, mean of 3 seeds. `--no-validation` restores the fixed-epoch protocol of the paper. Checkpoints of the zero-shot split will be released on Hugging Face; more in [docs/REPRODUCTION.md](docs/REPRODUCTION.md).
+fMRI Top-1 / Top-5 (%), 100-way retrieval, mean of 3 seeds; uni: fMRI encoder, multi: universal projection on the frozen EEG, MEG and fMRI encoders. `--no-validation` restores the fixed-epoch protocol of the paper. Checkpoints of the zero-shot split will be released on Hugging Face; more in [docs/REPRODUCTION.md](docs/REPRODUCTION.md).
 
 ## Citation
 
