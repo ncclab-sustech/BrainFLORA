@@ -1,11 +1,11 @@
 #!/usr/bin/env python
 """Unified BrainFLORA encoder training entry point.
 
-This script replaces the historical split training files with one CLI:
-
-  - retrieval: train the unified neural encoder for image retrieval.
-  - reconstruction: train retrieval plus the 1024-d high-level diffusion prior.
+  - retrieval: train the unified neural encoder for image retrieval (contrastive loss only).
   - caption: train caption-aligned CLIP patch-token embeddings for Shikra captions.
+
+Image reconstruction has its own objective (regression to the image embedding plus a
+diffusion prior) and its own script: train/train_reconstruction.py.
 """
 
 from __future__ import annotations
@@ -97,9 +97,9 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Train BrainFLORA unified neural encoders")
     parser.add_argument(
         "--task",
-        choices=["retrieval", "reconstruction", "caption"],
+        choices=["retrieval", "caption"],
         default="retrieval",
-        help="Training objective to run.",
+        help="Training objective to run. Reconstruction is trained with train/train_reconstruction.py.",
     )
     parser.add_argument(
         "--encoder_paths",
@@ -301,13 +301,6 @@ def forward_unified(
     return output, None
 
 
-def build_reconstruction_prior(device: torch.device) -> Any:
-    from model.diffusion_prior import DiffusionPriorUNet, Pipe
-
-    diffusion_prior = DiffusionPriorUNet(cond_dim=1024, dropout=0.1)
-    return Pipe(diffusion_prior, device=device)
-
-
 def build_caption_prior(device: torch.device) -> Any:
     from model.diffusion_prior_caption import BrainDiffusionPrior, Pipe, PriorNetwork
 
@@ -341,20 +334,6 @@ def create_optimizer(args: argparse.Namespace, model: nn.Module, high_pipe: Any 
     return AdamW(parameter_groups)
 
 
-def maybe_create_scheduler(args: argparse.Namespace, optimizer: AdamW, high_pipe: Any | None, train_loader: Any) -> Any | None:
-    if high_pipe is None or not args.use_prior or args.task != "reconstruction":
-        return None
-    from diffusers.optimization import get_cosine_schedule_with_warmup
-
-    scheduler = get_cosine_schedule_with_warmup(
-        optimizer=optimizer,
-        num_warmup_steps=500,
-        num_training_steps=len(train_loader) * args.epochs,
-    )
-    high_pipe.diffusion_prior.lr_scheduler = scheduler
-    return scheduler
-
-
 def compute_prior_loss(
     args: argparse.Namespace,
     epoch: int,
@@ -367,22 +346,10 @@ def compute_prior_loss(
     if high_pipe is None or not args.use_prior or epoch <= int(0.33 * args.epochs):
         return torch.zeros((), device=device)
 
-    if args.task == "caption":
-        if token_features is None:
-            raise RuntimeError("Caption training requires token features from UnifiedEncoder")
-        prior_loss, _ = high_pipe.diffusion_prior(text_embed=token_features, image_embed=img_features)
-        return prior_loss
-
-    num_train_timesteps = high_pipe.scheduler.config.num_train_timesteps
-    c_embeds = neural_features
-    h_embeds = img_features
-    noise = torch.randn_like(h_embeds)
-    timesteps = torch.randint(0, num_train_timesteps, (h_embeds.shape[0],), device=device)
-    if torch.rand(1, device=device) < 0.1:
-        c_embeds = None
-    perturbed_h_embeds = high_pipe.scheduler.add_noise(h_embeds, noise, timesteps)
-    noise_pred = high_pipe.diffusion_prior(perturbed_h_embeds, timesteps, c_embeds)
-    return nn.functional.mse_loss(noise_pred, noise) * 30.0
+    if token_features is None:
+        raise RuntimeError("Caption training requires token features from UnifiedEncoder")
+    prior_loss, _ = high_pipe.diffusion_prior(text_embed=token_features, image_embed=img_features)
+    return prior_loss
 
 
 def train_one_epoch(
@@ -392,7 +359,6 @@ def train_one_epoch(
     high_pipe: Any | None,
     dataloader: Any,
     optimizer: AdamW,
-    lr_scheduler: Any | None,
     device: torch.device,
     img_features_all: dict[str, Any],
     accelerator: Any | None = None,
@@ -423,13 +389,9 @@ def train_one_epoch(
 
         if args.task == "retrieval":
             loss = clip_loss_fn(neural_features, pool_image_features(img_features), logit_scale)
-        else:
+        else:  # caption: regress the CLIP patch tokens
             pooled_img_features = pool_image_features(img_features)
-            regress_target = img_features if args.task == "caption" else pooled_img_features
-            regress_source = token_features if args.task == "caption" else neural_features
-            regress_loss = mse_loss_fn(regress_source, regress_target)
-            if args.task == "reconstruction":
-                regress_loss = regress_loss * 30.0
+            regress_loss = mse_loss_fn(token_features, img_features)
 
             neural_for_clip, perm, betas, select = mixco_1d(neural_features.clone())
             neural_for_clip = nn.functional.normalize(neural_for_clip.flatten(1), dim=-1)
@@ -460,8 +422,6 @@ def train_one_epoch(
         if high_pipe is not None and args.use_prior:
             torch.nn.utils.clip_grad_norm_(high_pipe.diffusion_prior.parameters(), max_norm=1.0)
         optimizer.step()
-        if lr_scheduler is not None:
-            lr_scheduler.step()
 
         total_loss += float(loss.detach().item())
         logits_img = logit_scale * neural_features @ gallery.T
@@ -610,9 +570,7 @@ def train(args: argparse.Namespace) -> list[dict[str, float]]:
     model.to(device)
 
     high_pipe = None
-    if args.use_prior and args.task == "reconstruction":
-        high_pipe = build_reconstruction_prior(device)
-    elif args.use_prior and args.task == "caption":
+    if args.use_prior and args.task == "caption":
         high_pipe = build_caption_prior(device)
 
     optimizer = create_optimizer(args, model, high_pipe)
@@ -627,7 +585,6 @@ def train(args: argparse.Namespace) -> list[dict[str, float]]:
                 model, high_pipe.diffusion_prior, optimizer, train_loader, test_loader
             )
 
-    lr_scheduler = maybe_create_scheduler(args, optimizer, high_pipe, train_loader)
     logger = None
     if args.logger:
         from utils import wandb_logger
@@ -656,7 +613,6 @@ def train(args: argparse.Namespace) -> list[dict[str, float]]:
             high_pipe,
             train_loader,
             optimizer,
-            lr_scheduler,
             device,
             img_features_train_all,
             accelerator,

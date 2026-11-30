@@ -112,6 +112,12 @@ python eval/evaluate_reconstruction_metrics.py \
   --output-dir outputs/reconstruction_metrics
 ```
 
+**Results after the code update.** The table below is taken from the appendix of the paper. It was obtained with the updated code: the reconstruction model was retrained with `train/train_reconstruction.py` (see [Quick Training](#quick-training)), and the second row of each dataset adds the low-level branch. The released `reconstruction_checkpoints/150.pth` predates this update; to use a retrained model, pass its files with `--encoder-checkpoint` and `--prior-checkpoint` ([details](docs/REPRODUCTION.md#reconstruction-training)).
+
+<p align="center">
+  <img src="imgs/tab-reconstruction_updated.png" width="100%" alt="Reconstruction metrics of the retrained BrainFLORA reconstruction model, with and without the low-level branch">
+</p>
+
 ### 3. Visual Captioning
 
 Generate the caption embeddings, with and without the diffusion prior:
@@ -175,17 +181,16 @@ python train/train_unified_encoder.py \
   --output_dir outputs/contrast
 ```
 
-Train the unified encoder for reconstruction, or for captioning with `--task caption --use-caption`:
+Train the reconstruction model on top of the same three encoders. Reconstruction has its own objective (regression to the image embedding plus a diffusion prior) and its own script; a retrieval checkpoint cannot drive the image generator:
 
 ```bash
-python train/train_unified_encoder.py \
-  --task reconstruction \
+python train/train_reconstruction.py \
   --modalities eeg meg fmri \
   --gpu cuda:0 \
-  --output_dir outputs/contrast
+  --output_dir outputs/reconstruction
 ```
 
-Prefix the command with `accelerate launch` and add `--distributed` for multi-GPU training.
+The script prints the `eval/FLORA_inference_reconst.py` command for the trained encoder/prior pair. For captioning use `train/train_unified_encoder.py --task caption --use-caption`; prefix that command with `accelerate launch` and add `--distributed` for multi-GPU training.
 
 ### Validation and Zero-Shot Split
 
