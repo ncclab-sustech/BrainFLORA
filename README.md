@@ -37,6 +37,7 @@
 
 ## News
 
+- **2026-11-30**: The [arXiv paper](https://arxiv.org/abs/2507.09747) was updated (v3): concept localization and voxel-ablation analysis, reconstruction results with the current code, and the zero-shot fMRI split in the appendix.
 - **2026-11-30**: Reconstruction has its own training script and an optional low-level branch; retrained reconstruction checkpoints are on Hugging Face ([results](#2-visual-reconstruction)).
 - **2026-11-29**: Added a validation split for model selection and a [zero-shot split](#validation-and-zero-shot-split).
 - **2026-06-19**: The codebase was reorganized and Hugging Face checkpoint weights were updated.
