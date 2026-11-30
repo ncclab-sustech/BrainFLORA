@@ -343,7 +343,8 @@ class Pipe:
             num_inference_steps=50, 
             timesteps=None,
             guidance_scale=5.0,
-            generator=None
+            generator=None,
+            progress=True,
         ):
         # c_embeds (batch_size, cond_dim)
         self.diffusion_prior.eval()
@@ -361,8 +362,8 @@ class Pipe:
         h_t = torch.randn(N, self.diffusion_prior.embed_dim, generator=generator, device=self.device)
 
         # 4. denoising loop
-        for _, t in tqdm(enumerate(timesteps)):
-            t = torch.ones(h_t.shape[0], dtype=torch.float, device=self.device) * t
+        for step in tqdm(timesteps, disable=not progress):
+            t = torch.ones(h_t.shape[0], dtype=torch.float, device=self.device) * step
             # 4.1 noise prediction
             if guidance_scale == 0 or c_embeds is None:
                 noise_pred = self.diffusion_prior(h_t, t)
@@ -373,7 +374,8 @@ class Pipe:
                 noise_pred = noise_pred_uncond + guidance_scale * (noise_pred_cond - noise_pred_uncond)
 
             # 4.2 compute the previous noisy sample h_t -> h_{t-1}
-            h_t = self.scheduler.step(noise_pred, t.long().item(), h_t, generator=generator).prev_sample
+            # one scalar timestep for the whole batch (t.item() only worked for a batch of one)
+            h_t = self.scheduler.step(noise_pred, int(step), h_t, generator=generator).prev_sample
         
         return h_t
 
