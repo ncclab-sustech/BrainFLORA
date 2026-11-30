@@ -190,10 +190,12 @@ All 3,100 test images (EEG 10 subjects × 200, MEG 4 × 200, fMRI 3 × 100), mea
 | | retrained + low-level | 0.118 | 0.345 | 0.611 | 0.699 | 0.621 | 0.710 | 0.940 | 0.631 |
 | THINGS-fMRI | released `reconstruction_checkpoints/150.pth` | 0.067 | 0.301 | 0.607 | 0.634 | 0.584 | 0.606 | 0.956 | 0.665 |
 | | retrained | 0.093 | 0.301 | 0.706 | 0.778 | 0.704 | 0.759 | 0.906 | 0.604 |
-| | retrained + low-level | 0.144 | 0.387 | 0.672 | 0.736 | 0.667 | 0.752 | 0.916 | 0.602 |
+| | retrained + low-level (`--low-level-alpha 0.5`) | 0.111 | 0.353 | 0.683 | 0.777 | 0.683 | 0.751 | 0.915 | 0.599 |
 
 - "Retrained": the command above with the default settings (released encoders, 150 epochs, seed 42); the validation-selected pair is from epoch 72. One run; the spread over seeds has not been measured.
-- "Retrained + low-level": the same model, with one low-level encoder per subject (`train/train_low_level.py`, latent MSE, `best_val.pth`; the validation optimum is reached after 2-4 epochs for EEG and fMRI and 7-9 epochs for MEG) and `--img2img-strength 0.5`. The low-level branch raises PixCorr and SSIM for all datasets; the high-level metrics are kept for EEG and MEG and drop slightly for fMRI.
+- "Retrained + low-level": the same model, with one low-level encoder per subject (`train/train_low_level.py`, latent MSE, `best_val.pth`; the validation optimum is reached after 2-4 epochs for EEG and fMRI and 7-9 epochs for MEG) and `--img2img-strength 0.5`. The low-level branch raises PixCorr and SSIM for all datasets; the high-level metrics are kept for EEG and MEG, and AlexNet(2) and Inception drop slightly for fMRI.
+- For fMRI the start latent is `0.5 × low-level latent + 0.5 × latent of the high-level-only image` (`--low-level-alpha 0.5`). The weight was chosen among 0.25, 0.5, 0.75 and 1 on 300 validation trials (100 per subject), not on the test set; 0.5 had the best score averaged over the eight metrics (each metric scaled to 0-1 across the candidates). With the low-level latent alone (`--low-level-alpha 1`, as for EEG and MEG) the fMRI row is 0.144 / 0.387 / 0.672 / 0.736 / 0.667 / 0.752 / 0.916 / 0.602: more low-level similarity, less high-level similarity. Changing only `--img2img-strength` gave no better setting on the validation trials (0.75 removes most of the low-level gain).
+- THINGS-fMRI is used with its original split, in which the 100 test images belong to trained concepts; the EEG and MEG test concepts are not in the training sets. A zero-shot fMRI reconstruction model would need all three parts (fMRI encoder, reconstruction model, low-level encoders) trained with `BRAINFLORA_CONFIG=configs/fmri_unseen.yaml`; this has not been run.
 - The released `reconstruction_checkpoints/150.pth` behaves like a retrieval checkpoint (see [Known Issues](#known-issues)); the retrained model replaces it for reconstruction. The retrained files are not on Hugging Face yet.
 - These numbers are not directly comparable with the reconstruction table of the paper (a different training run; EffNet-B additionally depends on the input scaling of the metric network, and this script feeds images in [0, 1]).
 
@@ -227,6 +229,7 @@ python eval/FLORA_inference_reconst.py --modalities eeg --subjects sub-08 \
 | `--perceptual-weight W` | LPIPS perceptual loss between the decoded images (`--perceptual-net alex\|vgg\|squeeze`) | 0 (off) |
 
 - The latent loss alone is the setting of the paper. The image and perceptual losses decode `--decode-samples` latents per batch through the frozen VAE and need much more GPU memory.
+- `--low-level-alpha A` of `eval/FLORA_inference_reconst.py` starts the generation from `A × low-level latent + (1 − A) × latent of the high-level-only image` instead of the low-level latent alone (default 1); it costs one extra generation per image.
 - MEG and fMRI are supported with `--modality meg|fmri`; several subjects can be trained jointly (`--subjects sub-01 sub-02 ...`).
 - `--vae` takes a Hugging Face SDXL model id or a local folder with the VAE; the VAE latents of the images are cached next to the CLIP features.
 - The SDXL generators (`model/custom_pipeline*.py`) run with `diffusers==0.25.0` (see `requirements.txt`) and with current diffusers releases (tested with 0.39), where the built-in IP-Adapter-embedding and image-to-image interfaces are used.

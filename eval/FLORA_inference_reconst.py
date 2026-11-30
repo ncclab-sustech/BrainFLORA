@@ -254,6 +254,13 @@ def parse_args() -> argparse.Namespace:
         "Their VAE latents initialise SDXL (image-to-image); modalities without one start from noise.",
     )
     parser.add_argument("--img2img-strength", type=float, default=0.5, help="Denoising strength with a low-level latent.")
+    parser.add_argument(
+        "--low-level-alpha",
+        type=float,
+        default=1.0,
+        help="Share of the low-level latent in the start latent; the rest is the latent of the high-level-only "
+        "generation. 1.0 starts from the low-level latent alone.",
+    )
     parser.add_argument("--skip-existing", action="store_true", help="Resume safely by skipping existing output files.")
     parser.add_argument("--print-every", type=int, default=25, help="Print every N generated outputs; use 1 for verbose.")
     parser.add_argument(
@@ -317,7 +324,9 @@ def main() -> None:
     elif low_level_models:
         from model.custom_pipeline_low_level import Generator4Embeds as LowLevelGenerator4Embeds
 
-        generator = LowLevelGenerator4Embeds(img2img_strength=args.img2img_strength, **generator_kwargs)
+        generator = LowLevelGenerator4Embeds(
+            img2img_strength=args.img2img_strength, low_level_alpha=args.low_level_alpha, **generator_kwargs
+        )
     else:
         generator = Generator4Embeds(**generator_kwargs)
     output_dir = resolve_path(args.output_dir)
