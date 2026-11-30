@@ -112,7 +112,7 @@ python eval/evaluate_reconstruction_metrics.py \
   --output-dir outputs/reconstruction_metrics
 ```
 
-**Results after the code update.** The table below is taken from the appendix of the paper. It was obtained with the updated code: the reconstruction model was retrained with `train/train_reconstruction.py` (see [Quick Training](#quick-training)), and the second row of each dataset adds the low-level branch. The released `reconstruction_checkpoints/150.pth` predates this update; to use a retrained model, pass its files with `--encoder-checkpoint` and `--prior-checkpoint` ([details](docs/REPRODUCTION.md#reconstruction-training)).
+**Results after the code update.** The table below is taken from the appendix of the paper. It was obtained with the updated code: the reconstruction model was retrained with `train/train_reconstruction.py` (see [Quick Training](#quick-training)), and the second row of each dataset adds the low-level branch. The retrained encoder/prior pair is on Hugging Face under `checkpoints/reconstruction_checkpoints/retrained/` and is the default of `eval/FLORA_inference_reconst.py`; the older `reconstruction_checkpoints/150.pth` predates this update ([details](docs/REPRODUCTION.md#reconstruction-training)).
 
 <p align="center">
   <img src="imgs/tab-reconstruction_updated.png" width="100%" alt="Reconstruction metrics of the retrained BrainFLORA reconstruction model, with and without the low-level branch">
