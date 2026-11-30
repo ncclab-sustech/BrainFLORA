@@ -47,8 +47,10 @@ DEFAULT_SINGLE_CHECKPOINTS = {
     "fmri": PROJECT_ROOT / "checkpoints/fmri_01-18_01-35_150.pth",
 }
 
-DEFAULT_RECONSTRUCTION_CHECKPOINT = PROJECT_ROOT / "checkpoints/reconstruction_checkpoints/150.pth"
-DEFAULT_PRIOR_CHECKPOINT = PROJECT_ROOT / "checkpoints/reconstruction_checkpoints/prior_diffusion/150.pth"
+# Encoder/prior pair trained with train/train_reconstruction.py. The older pair
+# (reconstruction_checkpoints/150.pth and prior_diffusion/150.pth) was trained with the retrieval loss.
+DEFAULT_RECONSTRUCTION_CHECKPOINT = PROJECT_ROOT / "checkpoints/reconstruction_checkpoints/retrained/best_val.pth"
+DEFAULT_PRIOR_CHECKPOINT = PROJECT_ROOT / "checkpoints/reconstruction_checkpoints/retrained/prior_diffusion/best_val.pth"
 
 SUBJECTS = {
     "eeg": [f"sub-{i:02d}" for i in range(1, 11)],
