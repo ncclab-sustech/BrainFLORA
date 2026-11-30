@@ -37,6 +37,7 @@
 
 ## News
 
+- **2026-11-30**: Reconstruction has its own training script and an optional low-level branch; retrained reconstruction checkpoints are on Hugging Face ([results](#2-visual-reconstruction)).
 - **2026-11-29**: Added a validation split for model selection and a [zero-shot split](#validation-and-zero-shot-split).
 - **2026-06-19**: The codebase was reorganized and Hugging Face checkpoint weights were updated.
 - **2025-12-21**: Preprocessed datasets and pretrained checkpoints were released on [Hugging Face](https://huggingface.co/datasets/LidongYang/BrainFLORA).
@@ -112,7 +113,7 @@ python eval/evaluate_reconstruction_metrics.py \
   --output-dir outputs/reconstruction_metrics
 ```
 
-**Results after the code update.** The table below is taken from the appendix of the paper. It was obtained with the updated code: the reconstruction model was retrained with `train/train_reconstruction.py` (see [Quick Training](#quick-training)), and the second row of each dataset adds the low-level branch. The retrained encoder/prior pair is on Hugging Face under `checkpoints/reconstruction_checkpoints/retrained/` and is the default of `eval/FLORA_inference_reconst.py`; the older `reconstruction_checkpoints/150.pth` predates this update ([details](docs/REPRODUCTION.md#reconstruction-training)).
+**Results with the current code** (appendix of the paper). The reconstruction model is retrained with `train/train_reconstruction.py`; the second row of each dataset adds the low-level branch. The retrained checkpoints are the default of `eval/FLORA_inference_reconst.py` ([details](docs/REPRODUCTION.md#reconstruction-training)).
 
 <p align="center">
   <img src="imgs/tab-reconstruction_updated.png" width="100%" alt="Reconstruction metrics of the retrained BrainFLORA reconstruction model, with and without the low-level branch">
@@ -194,18 +195,19 @@ The script prints the `eval/FLORA_inference_reconst.py` command for the trained 
 
 ### Validation and Zero-Shot Split
 
-Training holds out validation concepts and saves the best model as `best_val.pth`. The zero-shot split additionally removes the test concepts from training:
-
-| Split | Config | fMRI training concepts | BrainFLORA-uni | BrainFLORA-multi |
-| --- | --- | --- | --- | --- |
-| Paper split (default) | `configs/config.yaml` | 675 | 24.4 / 57.4 | 27.2 / 59.7 |
-| Zero-shot fMRI: fMRI test concepts removed | `configs/fmri_unseen.yaml` | 575 | 20.3 / 49.0 | 21.2 / 51.4 |
+Training holds out validation concepts and saves the best model as `best_val.pth` (`--no-validation` restores the fixed-epoch protocol of the paper). The zero-shot split additionally removes the fMRI test concepts from training:
 
 ```bash
 BRAINFLORA_CONFIG=configs/fmri_unseen.yaml python Retrieval/train_retrieval.py --modality fmri
 ```
 
-fMRI Top-1 / Top-5 (%), 100-way retrieval, mean of 3 seeds; uni: fMRI encoder, multi: universal projection on the frozen EEG, MEG and fMRI encoders. `--no-validation` restores the fixed-epoch protocol of the paper. Checkpoints of the zero-shot split will be released on Hugging Face; more in [docs/REPRODUCTION.md](docs/REPRODUCTION.md).
+fMRI retrieval with the two splits (appendix of the paper):
+
+<p align="center">
+  <img src="imgs/tab-fmri_split.png" width="100%" alt="fMRI retrieval of BrainFLORA-uni and BrainFLORA-multi with the original split and with the zero-shot split">
+</p>
+
+Checkpoints of the zero-shot split will be released on Hugging Face; more in [docs/REPRODUCTION.md](docs/REPRODUCTION.md).
 
 ## Citation
 
