@@ -11,7 +11,7 @@ dependencies:
   - ipython
   - jupyter
   - jupyterlab
-  - numpy
+  - numpy<2
   - pandas
   - matplotlib
   - scikit-learn
@@ -106,3 +106,4 @@ dependencies:
     - nibabel
     - omegaconf
     - open-clip-torch
+    - git+https://github.com/openai/CLIP.git
