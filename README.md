@@ -57,7 +57,7 @@ conda activate BrainFLORA
 pip install -e .
 ```
 
-Captioning additionally needs `clip`, `pycocoevalcap` and [Shikra](https://github.com/shikras/shikra) ([weights](https://huggingface.co/shikras/shikra-7b-delta-v1)), placed at `external_models/shikra-7b` and `external_models/mm_projector.bin`.
+Captioning additionally needs [OpenAI CLIP](https://github.com/openai/CLIP) (`import clip`), `pycocoevalcap` and [Shikra](https://github.com/shikras/shikra) ([weights](https://huggingface.co/shikras/shikra-7b-delta-v1)), placed at `external_models/shikra-7b` and `external_models/mm_projector.bin`.
 
 ## Data and Checkpoints
 

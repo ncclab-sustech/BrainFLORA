@@ -19,7 +19,7 @@ setup(
     zip_safe=False,
     install_requires=[
         # Core dependencies - can be loaded from requirements.txt
-        "numpy",
+        "numpy<2",  # torch 2.0.1 is built against NumPy 1.x
         "matplotlib",
         "torch>=2.0.1",
         "torchvision>=0.15.2",
@@ -30,7 +30,7 @@ setup(
         "omegaconf",
         "reformer_pytorch",
         "tqdm",
-        "clip",
+        "clip @ git+https://github.com/openai/CLIP.git",  # OpenAI CLIP, not PyPI 'clip'
         "open_clip_torch",
         "braindecode>=0.8.1",
         "wandb",

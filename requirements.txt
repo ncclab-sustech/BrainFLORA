@@ -26,7 +26,7 @@ mne==1.5.1
 mne-bids==0.13
 
 # Scientific Computing
-numpy
+numpy<2
 pandas
 scipy
 scikit-learn
