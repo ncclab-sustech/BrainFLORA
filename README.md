@@ -158,6 +158,10 @@ python Caption/evaluate_caption_metrics.py \
   --output-dir outputs/caption_metrics
 ```
 
+### 4. Concept Localization in fMRI
+
+Where the fMRI encoder finds category concepts in the visual cortex (Fig. 10 of the paper): integrated-gradient maps on the cortical flat map, the code to redraw the figure, and a table of the voxel behind every column of the fMRI input. See [visualization/concept_localization](visualization/concept_localization/README.md).
+
 ## Quick Training
 
 Train a single-modality retrieval encoder:
