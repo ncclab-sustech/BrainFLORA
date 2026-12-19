@@ -7,10 +7,10 @@ set -e
 conda create -n BrainFLORA python=3.10.8 -y
 conda activate BrainFLORA
 
-conda install numpy matplotlib tqdm scikit-image jupyterlab -y
+conda install "numpy<2" matplotlib tqdm scikit-image jupyterlab -y
 conda install -c conda-forge accelerate -y
 
-pip install clip-retrieval clip pandas matplotlib ftfy regex kornia umap-learn
+pip install clip-retrieval git+https://github.com/openai/CLIP.git pandas matplotlib ftfy regex kornia umap-learn
 pip install dalle2-pytorch
 
 pip install open_clip_torch
