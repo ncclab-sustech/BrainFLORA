@@ -37,6 +37,7 @@
 
 ## News
 
+- **2026-12-19**: Released a larger fMRI voxel set covering the whole visual cortex (14k–18k voxels per subject), with a voxel index for every input column ([fMRI voxels](docs/FMRI_VOXELS.md)).
 - **2026-11-30**: The [arXiv paper](https://arxiv.org/abs/2507.09747) was updated (v3): concept localization and voxel-ablation analysis, reconstruction results with the current code, and the zero-shot fMRI split in the appendix.
 - **2026-11-30**: Reconstruction has its own training script and an optional low-level branch; retrained reconstruction checkpoints are on Hugging Face ([results](#2-visual-reconstruction)).
 - **2026-11-29**: Added a validation split for model selection and a [zero-shot split](#validation-and-zero-shot-split).
@@ -61,7 +62,7 @@ Captioning additionally needs [OpenAI CLIP](https://github.com/openai/CLIP) (`im
 
 ## Data and Checkpoints
 
-Preprocessed data, CLIP features and pretrained checkpoints are on [Hugging Face](https://huggingface.co/datasets/LidongYang/BrainFLORA). Put them under `data/`, `data_preparing/` and `checkpoints/` ([layout](docs/REPRODUCTION.md#data-layout)), or set your own paths in `configs/config.yaml`.
+Preprocessed data, CLIP features and pretrained checkpoints are on [Hugging Face](https://huggingface.co/datasets/LidongYang/BrainFLORA). Put them under `data/`, `data_preparing/` and `checkpoints/` ([layout](docs/REPRODUCTION.md#data-layout)), or set your own paths in `configs/config.yaml`. The fMRI voxels of each input column, and a larger visual-cortex voxel set, are described in [docs/FMRI_VOXELS.md](docs/FMRI_VOXELS.md).
 
 Raw datasets, if you want to preprocess them yourself with `data_preparing/`:
 
