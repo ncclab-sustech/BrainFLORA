@@ -4,10 +4,7 @@
 </h1>
 
 <p align="center">
-  <a href="https://doi.org/10.1145/3746027.3754996"><img src="imgs/badges/acm-mm-2025.svg" height="28" alt="ACM MM 2025"></a>
-  <a href="https://arxiv.org/abs/2507.09747"><img src="imgs/badges/arxiv.svg" height="28" alt="arXiv 2507.09747"></a>
-  <a href="https://huggingface.co/datasets/LidongYang/BrainFLORA"><img src="imgs/badges/hugging-face.svg" height="28" alt="Data and checkpoints on Hugging Face"></a>
-  <a href="./LICENSE"><img src="imgs/badges/license.svg" height="28" alt="License MITNC-1.0"></a>
+  <a href="https://doi.org/10.1145/3746027.3754996"><img alt="ACM MM 2025" src="https://img.shields.io/badge/ACM_MM-2025-0085ca?style=for-the-badge"></a>&nbsp;<a href="https://arxiv.org/abs/2507.09747"><img alt="arXiv 2507.09747" src="https://img.shields.io/badge/arXiv-2507.09747-b31b1b?style=for-the-badge"></a>&nbsp;<a href="https://huggingface.co/datasets/LidongYang/BrainFLORA"><img alt="Data and checkpoints on Hugging Face" src="https://img.shields.io/badge/%F0%9F%A4%97_Data_%26_Checkpoints-BrainFLORA-ffcc4d?style=for-the-badge"></a>&nbsp;<a href="./LICENSE"><img alt="License MITNC-1.0" src="https://img.shields.io/badge/License-MITNC--1.0-2ea44f?style=for-the-badge"></a>
 </p>
 
 <p align="center">
