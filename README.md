@@ -8,7 +8,7 @@
   <a href="https://arxiv.org/abs/2507.09747"><img src="https://img.shields.io/badge/Paper-arXiv%3A2507.09747-B31B1B.svg" alt="Paper"></a>
   <a href="https://huggingface.co/datasets/LidongYang/BrainFLORA"><img src="https://img.shields.io/badge/Data%20%26%20Checkpoints-Hugging%20Face-blue" alt="Hugging Face"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MITNC--1.0-green.svg" alt="License"></a>
-  <a href="https://github.com/ncclab-sustech/BrainFLORA/commits/develop"><img src="https://img.shields.io/github/last-commit/ncclab-sustech/BrainFLORA/develop?label=Last%20update" alt="Last update"></a>
+  <a href="https://github.com/ncclab-sustech/BrainFLORA/commits/main"><img src="https://img.shields.io/github/last-commit/ncclab-sustech/BrainFLORA/main?label=Last%20update" alt="Last update"></a>
 </p>
 
 <p align="center">
