@@ -7,7 +7,7 @@
   <a href="https://doi.org/10.1145/3746027.3754996"><img src="https://img.shields.io/badge/ACM%20MM-2025-1f6feb.svg" alt="ACM MM 2025"></a>
   <a href="https://arxiv.org/abs/2507.09747"><img src="https://img.shields.io/badge/Paper-arXiv%3A2507.09747-B31B1B.svg" alt="Paper"></a>
   <a href="https://huggingface.co/datasets/LidongYang/BrainFLORA"><img src="https://img.shields.io/badge/Data%20%26%20Checkpoints-Hugging%20Face-blue" alt="Hugging Face"></a>
-  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License"></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MITNC--1.0-green.svg" alt="License"></a>
   <a href="https://github.com/ncclab-sustech/BrainFLORA/commits/develop"><img src="https://img.shields.io/github/last-commit/ncclab-sustech/BrainFLORA/develop?label=Last%20update" alt="Last update"></a>
 </p>
 
@@ -262,4 +262,6 @@ Questions and suggestions: open an issue or contact [Dongyang Li](https://github
 
 ## License
 
-This repository is released under the MIT license. See [LICENSE](./LICENSE) for details.
+The code in this repository is released under the MIT + NO CLAUDE License (MITNC-1.0). See [LICENSE](./LICENSE) for details.
+Files adapted from other projects, such as `Caption/BrainHub/` (MIT, Weihao Xia), keep their upstream licences and headers.
+Data and checkpoints on Hugging Face keep the licence stated on their card.
