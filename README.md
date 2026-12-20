@@ -11,12 +11,12 @@
   <a href="https://dongyangli.site/">Dongyang Li</a><sup>*</sup>,
   <a href="https://github.com/wojiao-yc">Haoyang Qin</a><sup>*</sup>,
   <a href="https://www.wormforce.net/members/mingyang-wu">Mingyang Wu</a>,
-  <a href="https://hedges0-0.github.io/">Chen Wei</a><sup>✉</sup>,
-  <a href="https://scholar.google.com/citations?user=UpP9hJ8AAAAJ&hl=en">Quanying Liu</a><sup>✉</sup>
+  <a href="https://hedges0-0.github.io/">Chen Wei</a><sup>†</sup>,
+  <a href="https://scholar.google.com/citations?user=UpP9hJ8AAAAJ&hl=en">Quanying Liu</a><sup>†</sup>
     <br>
   Southern University of Science and Technology
   <br>
-  <sub><sup>*</sup>Co-first authors &nbsp;·&nbsp; <sup>✉</sup>Corresponding authors</sub>
+  <sub><sup>*</sup>Co-first authors &nbsp;·&nbsp; <sup>†</sup>Corresponding authors</sub>
 </p>
 
 <p align="center">
