@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="157" height="28" viewBox="0 0 157 28" role="img" aria-label="License MITNC-1.0">
+  <title>License MITNC-1.0</title>
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e293b"/><stop offset="1" stop-color="#0f172a"/></linearGradient></defs>
+  <rect x="0.5" y="0.5" width="156" height="27" rx="13.5" fill="url(#g)" stroke="#334155"/>
+  <svg x="12" y="7.0" width="14" height="14" viewBox="0 0 24 24" color="#4ade80"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M7 21h10M5 7h14M12 5l0 0"/><path d="M5 7l-3 7a3.2 3.2 0 0 0 6 0z"/><path d="M19 7l-3 7a3.2 3.2 0 0 0 6 0z"/></g></svg>
+  <g font-family="Inter, 'Geist', 'SF Pro Text', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12">
+    <text x="33.0" y="18.3" fill="#f8fafc" font-weight="600" textLength="41.7" lengthAdjust="spacingAndGlyphs">License</text>
+    <circle cx="81.7" cy="14.0" r="1.5" fill="#64748b"/>
+    <text x="88.7" y="18.3" fill="#cbd5e1" font-weight="500" textLength="56.5" lengthAdjust="spacingAndGlyphs">MITNC-1.0</text>
+  </g>
+</svg>
