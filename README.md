@@ -8,7 +8,6 @@
   <a href="https://arxiv.org/abs/2507.09747"><img src="imgs/badges/arxiv.svg" height="28" alt="arXiv 2507.09747"></a>
   <a href="https://huggingface.co/datasets/LidongYang/BrainFLORA"><img src="imgs/badges/hugging-face.svg" height="28" alt="Data and checkpoints on Hugging Face"></a>
   <a href="./LICENSE"><img src="imgs/badges/license.svg" height="28" alt="License MITNC-1.0"></a>
-  <a href="https://github.com/ncclab-sustech/BrainFLORA/commits/main"><img src="https://img.shields.io/github/last-commit/ncclab-sustech/BrainFLORA/main?label=Last%20update&style=flat&labelColor=0f172a&color=1e293b&logo=github&logoColor=white" alt="Last update"></a>
 </p>
 
 <p align="center">
