@@ -16,6 +16,7 @@ data/
 │   └── images_set_filter/{training_images,test_images}
 └── fmri_dataset/
     ├── Preprocessed/sub-01 ... sub-03
+    ├── Preprocessed_visual/sub-01 ... sub-03   # optional, see FMRI_VOXELS.md
     └── images/{train_images,test_images}
 checkpoints/                      # from Hugging Face
 data_preparing/*_features_*.pt    # CLIP target features, from Hugging Face
